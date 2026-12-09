@@ -52,6 +52,13 @@ function reject(status, beforeResponse) {
     assert.equal(storage.has('__prev_session_token'), false);
     assert.equal(window.location.href, '/login');
     reset();
+    await assert.rejects(client.get('/sales/test/dte/pdf', { responseType: 'blob', adapter: reject(401) }));
+    assert.equal(storage.get('token'), 'current', 'A document provider failure must not log out the cashier');
+    assert.equal(window.location.href, '');
+    reset();
+    await assert.rejects(client.get('/auth/me', { responseType: 'blob', adapter: reject(401) }));
+    assert.equal(storage.has('token'), false, 'Application authentication still expires normally');
+    reset();
     await assert.rejects(client.get('/auth/me', { adapter: reject(500) }));
     assert.equal(storage.get('token'), 'current');
     reset();
