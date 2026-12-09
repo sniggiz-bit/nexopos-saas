@@ -47,6 +47,11 @@ jobs:
               $health = Invoke-RestMethod 'https://localhost:18443/printers' -Headers @{ Authorization = "Bearer $($config.token)" }
               if ($health.ok -ne $true) { throw 'Connector not ready' }
             }
+          } catch {
+            foreach ($log in @((Join-Path $env:TEMP 'nexopos-print-install.log'), (Join-Path $installed 'agent-error.log'), (Join-Path $installed 'agent.log'))) {
+              if (Test-Path $log) { Get-Content -LiteralPath $log }
+            }
+            throw
           } finally {
             $uninstall = Join-Path $installed 'uninstall-windows.ps1'
             if (Test-Path $uninstall) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $uninstall }

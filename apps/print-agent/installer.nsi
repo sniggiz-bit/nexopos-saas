@@ -52,6 +52,9 @@ Section
   nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\payload\install-windows.ps1" -NoBrowser'
   Pop $0
   Pop $1
+  FileOpen $2 "$TEMP\nexopos-print-install.log" w
+  FileWrite $2 "$1"
+  FileClose $2
   ${If} $0 != "0"
     DetailPrint "$1"
     MessageBox MB_OK|MB_ICONSTOP "No se pudo completar la instalacion.$\r$\n$\r$\n$1" /SD IDOK
