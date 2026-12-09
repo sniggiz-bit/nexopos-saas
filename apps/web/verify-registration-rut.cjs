@@ -15,7 +15,7 @@ const path = require('node:path');
       const context = await browser.newContext({ viewport: { width, height: 1000 } });
       const owner = { id: 'owner', name: 'Camila de prueba', email: 'owner@example.test', role: 'TENANT_ADMIN', tenantId: 'new-tenant', branchId: 'main', modules: [] };
       let currentUser = mode === 'admin' ? { ...owner, id: 'superadmin', role: 'SUPER_ADMIN', tenantId: 'platform' } : null;
-      if (currentUser) await context.addInitScript(user => { localStorage.setItem('token', 'fixture-token'); localStorage.setItem('user', JSON.stringify(user)); }, currentUser);
+      if (currentUser) await context.addInitScript(user => { sessionStorage.setItem('token', 'fixture-token'); sessionStorage.setItem('user', JSON.stringify(user)); }, currentUser);
       await context.routeWebSocket('**/*', socket => socket.close());
       const page = await context.newPage();
       const errors = [];
@@ -109,7 +109,7 @@ const path = require('node:path');
       await form.locator('input[type="tel"]').fill('912345678');
       if (mode === 'admin') await form.locator('#client-initial-password').fill('Fixture-password-123');
       await form.getByRole('button', { name: mode === 'admin' ? 'Crear cliente' : 'Crear cuenta gratis', exact: mode === 'admin' }).click();
-      if (mode === 'admin') { await page.waitForURL('**/admin/tenants/new-tenant'); assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('user')).role), 'SUPER_ADMIN'); }
+      if (mode === 'admin') { await page.waitForURL('**/admin/tenants/new-tenant'); assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('user')).role), 'SUPER_ADMIN'); }
       else await page.getByRole('heading', { name: '¡Espacio creado!', exact: true }).waitFor();
       assert.equal(posts, 1);
       assert.equal(lookups, 4);

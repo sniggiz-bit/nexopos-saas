@@ -1,4 +1,6 @@
 param([switch]$CheckOnly, [switch]$NoBrowser)
+# Use only built-in Windows PowerShell modules, even when launched from PowerShell 7.
+$env:PSModulePath = Join-Path $PSHOME 'Modules'
 $ErrorActionPreference = 'Stop'
 $runtimeSource = Join-Path $PSScriptRoot 'runtime'
 $bundledNode = Join-Path $runtimeSource 'node.exe'

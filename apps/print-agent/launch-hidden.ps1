@@ -1,3 +1,5 @@
+# Use only built-in Windows PowerShell modules, even when launched from PowerShell 7.
+$env:PSModulePath = Join-Path $PSHOME 'Modules'
 $ErrorActionPreference = 'Stop'
 $node = Join-Path $PSScriptRoot 'runtime\node.exe'
 $server = Join-Path $PSScriptRoot 'server.cjs'
