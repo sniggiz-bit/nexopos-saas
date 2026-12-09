@@ -15,7 +15,7 @@ VIAddVersionKey "FileDescription" "Instalador del conector de impresoras NexoPOS
 VIAddVersionKey "FileVersion" "1.2.0"
 VIAddVersionKey "LegalCopyright" "NexoPOS"
 !define MUI_WELCOMEPAGE_TITLE "Instalar impresora para NexoPOS"
-!define MUI_WELCOMEPAGE_TEXT "Prepara este equipo para imprimir comprobantes desde el punto de venta.$\r$\n$\r$\nIncluye todos los componentes necesarios. No necesitas instalar Node.js ni elegir carpetas.$\r$\n$\r$\nAl terminar, vuelve a la pestaña del POS para elegir tu impresora e imprimir una prueba."
+!define MUI_WELCOMEPAGE_TEXT "Prepara este equipo para imprimir comprobantes desde el punto de venta.$\r$\n$\r$\nIncluye todos los componentes necesarios. No necesitas instalar Node.js ni elegir carpetas.$\r$\n$\r$\nWindows puede pedir confirmar el certificado local localhost de este equipo.$\r$\n$\r$\nAl terminar, vuelve a la pestaña del POS para elegir tu impresora e imprimir una prueba."
 !define MUI_FINISHPAGE_TITLE "Conector de impresion instalado"
 !define MUI_FINISHPAGE_TEXT "El conector iniciara automaticamente con tu usuario de Windows.$\r$\n$\r$\nVuelve a la pestaña del POS que dejaste abierta. Elige tu impresora y pulsa Imprimir prueba sin venta."
 !insertmacro MUI_PAGE_WELCOME
