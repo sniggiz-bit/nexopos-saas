@@ -79,6 +79,11 @@ export class OfflineSaleDto {
 
 export class CreateSaleDto {
   @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  cashShiftId?: string;
+
+  @IsOptional()
   @IsObject()
   @ValidateNested()
   @Type(() => OfflineSaleDto)

@@ -15,8 +15,8 @@ const fs = require('node:fs');
       const context = await browser.newContext({ viewport });
       const user = { id: 'superadmin', email: 'superadmin@example.test', name: 'Superadmin', role: 'SUPER_ADMIN', tenantId: 'platform', branchId: null };
       await context.addInitScript(user => {
-        localStorage.setItem('token', 'test-superadmin-token');
-        localStorage.setItem('user', JSON.stringify(user));
+        sessionStorage.setItem('token', 'test-superadmin-token');
+        sessionStorage.setItem('user', JSON.stringify(user));
         localStorage.setItem('theme', 'dark');
       }, user);
       let posts = 0;
@@ -86,8 +86,8 @@ const fs = require('node:fs');
       await page.waitForURL('**/admin/tenants/new-client');
       await page.getByRole('heading', { name: 'Almacen de prueba', exact: true }).waitFor();
       assert.equal(posts, 2);
-      assert.equal(await page.evaluate(() => localStorage.getItem('token')), 'test-superadmin-token');
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('user')).role), 'SUPER_ADMIN');
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('token')), 'test-superadmin-token');
+      assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('user')).role), 'SUPER_ADMIN');
       assert.deepEqual(errors, []);
       await context.close();
     }

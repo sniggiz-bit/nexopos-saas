@@ -9,7 +9,7 @@ const origin = 'http://release-web';
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, timezoneId: 'America/Santiago' });
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.goto(origin);
-    await page.evaluate(({ token, user }) => { localStorage.clear(); localStorage.setItem('token', token); localStorage.setItem('user', JSON.stringify(user)); }, { token: fixture.customerToken, user: fixture.customerUser });
+    await page.evaluate(({ token, user }) => { localStorage.clear(); sessionStorage.setItem('token', token); sessionStorage.setItem('user', JSON.stringify(user)); }, { token: fixture.customerToken, user: fixture.customerUser });
     let disconnected = false; let disconnects = 0; let synced = false; let partial = false; let showReview = false; let needsSupport = 0; const updates = [];
     const config = () => ({ id: 'fictional-config', tenantId: fixture.customerId, hasToken: !disconnected, liorenLogo: null, dteResolution: synced ? '80' : '53', resolutionDate: synced ? '2020-01-01T00:00:00Z' : '2025-04-29T00:00:00Z' });
     const stats = () => ({
@@ -94,7 +94,7 @@ const origin = 'http://release-web';
     await page.screenshot({ path: '/checks-results/lioren-disconnected-mobile.png', fullPage: true });
     console.log('PASS: cancellation preserves token; explicit disconnection clears provider details and enables internal mode');
     partial = false;
-    await page.evaluate(({ token, user }) => { localStorage.setItem('token', token); localStorage.setItem('user', JSON.stringify(user)); }, { token: fixture.rootToken, user: fixture.rootUser });
+    await page.evaluate(({ token, user }) => { sessionStorage.setItem('token', token); sessionStorage.setItem('user', JSON.stringify(user)); }, { token: fixture.rootToken, user: fixture.rootUser });
     let diagnosticsFailed = false;
     await page.route('**/api/admin/tenants/' + fixture.customerId + '/dte-records', async route => {
       assert.equal(route.request().method(), 'GET');

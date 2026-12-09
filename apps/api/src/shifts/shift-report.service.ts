@@ -11,6 +11,7 @@ export interface ShiftSummary {
   expectedAmount: number;
   difference: number;
   totalSales: number;
+  creditCollections?: number;
   paymentMethods: {
     EFECTIVO: number;
     DEBITO: number;
@@ -87,6 +88,7 @@ export class ShiftReportService {
     report += `${line}\n`;
     report += `MONTO INICIAL : ${this.formatCurrency(summary.initialAmount)}\n`;
     report += `VENTAS EFECT. : ${this.formatCurrency(summary.paymentMethods.EFECTIVO)}\n`;
+    report += `ABONOS EFECT. : ${this.formatCurrency(summary.creditCollections ?? 0)}\n`;
     report += `ESPERADO      : ${this.formatCurrency(summary.expectedAmount)}\n`;
     report += `REAL (DECLAR.): ${this.formatCurrency(summary.finalAmount)}\n`;
     report += `${doubleLine}\n`;

@@ -90,26 +90,18 @@ export function DashboardOverviewPage() {
     const webOrdersTotal = webOrders?.length ?? 0;
 
     const { data: shiftSummary } = useQuery({
-        queryKey: ['dashboard', 'current-shift-summary', user?.branchId],
+        queryKey: ['dashboard', 'current-shift-summary', user?.tenantId, user?.branchId],
         queryFn: async () => {
-            if (!user?.branchId) return null;
             try {
-                const shiftRes = await apiClient.get<any>(`/shifts/current/${user.branchId}`);
-                const currentShift = shiftRes.data;
-                if (!currentShift || !currentShift.id) {
-                    return { active: false, paymentMethods: { EFECTIVO: 0, DEBITO: 0, CREDITO: 0, TRANSFERENCIA: 0 } };
-                }
-                const summaryRes = await apiClient.get<any>(`/shifts/summary/${currentShift.id}`);
-                return {
-                    active: true,
-                    ...summaryRes.data,
-                };
+                const { data } = await apiClient.get('/shifts/overview', { params: { branchId: user?.branchId || undefined } });
+                return data;
             } catch (err) {
                 console.error('Error fetching shift summary for dashboard:', err);
                 return { active: false, paymentMethods: { EFECTIVO: 0, DEBITO: 0, CREDITO: 0, TRANSFERENCIA: 0 } };
             }
         },
-        enabled: !!user?.branchId,
+        enabled: !!user && user.role !== 'CASHIER',
+        refetchInterval: 30000,
         staleTime: 30 * 1000,
     });
 
@@ -236,7 +228,7 @@ export function DashboardOverviewPage() {
                 {/* ── Fila 3: Chart + comparativa (Ubicado debajo de las primeras 4 tarjetas) ── */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
 
-                    {/* Detalles del Cierre (movido a primera fila) */}
+                    {/* Cajas abiertas (movido a primera fila) */}
                     <ShiftClosureCard summary={shiftSummary} />
 
                     {/* Bar chart ventas por hora */}
@@ -652,7 +644,7 @@ function TrendBadge({ value }: { value: number }) {
 // ── DteMiniCard ── tarjeta especializada para indicadores DTE El servicio de facturación ───────────
 interface DteMiniCardProps {
     title: string;
-    value: number;
+    value: number | string;
     sub?: string;
     accent: string;
     accentAlpha: (a: number) => string;
@@ -806,14 +798,14 @@ function ShiftClosureCard({ summary }: ShiftClosureCardProps) {
                 <div className="flex items-center justify-between mb-4">
                     <p className="text-[11px] font-bold uppercase tracking-wider"
                         style={{ color: isDark ? 'rgba(0,153,204,0.5)' : 'rgba(0,120,180,0.8)' }}>
-                        Detalles del Cierre
+                        Cajas abiertas
                     </p>
                     <span className={`text-[9px] px-2 py-1 rounded font-black uppercase tracking-wider ${
                         isActive 
                             ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-sm' 
                             : 'bg-gray-500/10 text-gray-400 border border-gray-500/20'
                     }`}>
-                        {isActive ? 'Abierto' : 'Sin Turno'}
+                        {isActive ? `${summary.openCashiers} activas` : 'Sin cajas'}
                     </span>
                 </div>
 

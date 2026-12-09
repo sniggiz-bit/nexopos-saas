@@ -9,7 +9,7 @@ const origin = 'http://release-web';
         const page = await browser.newPage({ viewport: { width: 1366, height: 1000 }, timezoneId: 'America/Santiago' });
         const errors = []; page.on('pageerror', error => errors.push(error.message));
         await page.goto(origin);
-        await page.evaluate(({ token, user }) => { localStorage.clear(); localStorage.setItem('token', token); localStorage.setItem('user', JSON.stringify(user)); }, { token: fixture.customerToken, user: fixture.customerUser });
+        await page.evaluate(({ token, user }) => { localStorage.clear(); sessionStorage.setItem('token', token); sessionStorage.setItem('user', JSON.stringify(user)); }, { token: fixture.customerToken, user: fixture.customerUser });
         const originalId = '10000000-0000-4000-8000-000000000001'; const legacyId = '10000000-0000-4000-8000-000000000002'; const noteId = '10000000-0000-4000-8000-000000000003';
         const createdAt = new Date().toISOString(); let emitted = false; let accepted = false; let noFolios = false; let posts = 0; let verifications = 0;
         const original = () => ({ id: originalId, tenantId: fixture.customerId, branchId: fixture.customerUser.branchId, total: 11900, status: accepted ? 'CANCELLED' : 'COMPLETED', dteType: 39, dteFolio: 1001, dteStatus: 'ACEPTADO', dteProviderId: 'fictional-provider', dteVerifiedAt: createdAt, createdAt, updatedAt: createdAt, branch: { name: 'Sucursal ficticia' } });

@@ -1,4 +1,6 @@
 param([ValidateSet('list','print','probe','serve')][string]$Action = 'list')
+# Use only built-in Windows PowerShell modules, even when launched from PowerShell 7.
+$env:PSModulePath = Join-Path $PSHOME 'Modules'
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false)
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)

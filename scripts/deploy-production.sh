@@ -36,6 +36,10 @@ let input=""; process.stdin.on("data", chunk => input += chunk); process.stdin.o
   console.log("Preflight correcto: configuración crítica y puertos conservados.");
 });'
 
+# Preserve legacy balances: never auto-close a cashier's existing shifts.
+duplicates=$(printf '%s\n' 'SELECT COUNT(*) FROM (SELECT "openedById" FROM "CashShift" WHERE "status"='"'"'OPEN'"'"' GROUP BY "openedById" HAVING COUNT(*)>1) duplicates;' | docker exec -i nexopos_postgres sh -c 'export PGPASSWORD="$POSTGRES_PASSWORD"; exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At -v ON_ERROR_STOP=1')
+[ "$duplicates" = 0 ] || fail "Hay cajeros con varios turnos abiertos. Se requiere conciliar sus cajas antes de migrar."
+
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 short=$(printf '%.12s' "$release")
 backup="$(dirname "$app_root")/deploy-backups/$stamp-$short"

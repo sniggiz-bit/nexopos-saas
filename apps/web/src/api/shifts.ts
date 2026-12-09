@@ -1,10 +1,13 @@
 
 import { api } from './client';
 
+export const currentShiftKey = (branchId: string, userId?: string, tenantId?: string) =>
+    ['current-shift', tenantId ?? '', branchId, userId ?? ''] as const;
+
 export interface Shift {
     id: string;
     branchId: string;
-    openedByUserId: string;
+    openedById: string;
     startTime: string;
     initialAmount: number;
     status: 'OPEN' | 'CLOSED';
@@ -31,8 +34,8 @@ export const getShift = async (branchId: string, timeout?: number): Promise<Shif
     return response.data;
 };
 
-export const openShift = async (data: OpenShiftRequest): Promise<Shift> => {
-    const response = await api.post('/shifts/open', data);
+export const openShift = async (data: OpenShiftRequest, token?: string): Promise<Shift> => {
+    const response = await api.post('/shifts/open', data, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
     return response.data;
 };
 
@@ -51,6 +54,7 @@ export interface ShiftLiveSummary {
     initialAmount: number;
     salesCount: number;
     totalSales: number;
+    creditCollections?: number;
     paymentMethods: {
         EFECTIVO: number;
         DEBITO: number;

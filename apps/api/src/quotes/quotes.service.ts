@@ -221,8 +221,9 @@ export class QuotesService {
     return this.prisma.quote.delete({ where: { id } });
   }
 
-  async convertToSale(id: string) {
+  async convertToSale(id: string, actor: { id: string; tenantId: string }) {
     const quote = await this.findOne(id);
+    if (quote.tenantId !== actor.tenantId) throw new BadRequestException('La cotizacion no pertenece a tu empresa.');
 
     if (quote.status === QuoteStatus.ACCEPTED) {
       throw new BadRequestException(
@@ -234,7 +235,7 @@ export class QuotesService {
     // Quotes don't have branchId in the schema user provided, but Sales do.
     // I'll check the user's branchId or use a default one/tenant's main branch.
     const user = await this.prisma.user.findUnique({
-      where: { id: quote.userId || '' },
+      where: { id: actor.id },
     });
 
     let branchId = user?.branchId;

@@ -1,0 +1,35 @@
+name: Validate Windows printer installer
+on:
+  pull_request:
+    paths:
+      - 'apps/print-agent/**'
+      - '.github/workflows/print-installer.yml'
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare installer compiler
+        shell: pwsh
+        run: |
+          choco install nsis --yes --no-progress
+          "MAKENSIS=C:\Program Files (x86)\NSIS\makensis.exe" >> $env:GITHUB_ENV
+      - name: Build complete installer
+        run: node apps/print-agent/build-installer.cjs
+      - name: Check package and private runtime
+        run: node --test apps/print-agent/test.cjs apps/print-agent/worker.test.cjs apps/print-agent/installer.test.cjs
+      - name: Install and update without system Node on PATH
+        shell: pwsh
+        run: ./apps/print-agent/verify-install-windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexopos-print-installer-windows
+          path: apps/web/public/downloads/nexopos-print-installer.exe

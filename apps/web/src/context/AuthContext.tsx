@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api from '../lib/api';
+import { useQueryClient } from '@tanstack/react-query';
 interface User {
   id: string; email: string; name: string | null;
   role: 'TENANT_ADMIN' | 'CASHIER' | 'MANAGER' | 'SUPER_ADMIN';
@@ -11,12 +12,15 @@ interface AuthContextType {
 }
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   useEffect(() => {
-    const savedToken = localStorage.getItem('token');
-    const savedUser = localStorage.getItem('user');
+    // Retire shared credentials; each tab now signs in independently.
+    for (const key of ['token', 'user', 'impersonating', '__prev_session_token', '__prev_session_user']) localStorage.removeItem(key);
+    const savedToken = sessionStorage.getItem('token');
+    const savedUser = sessionStorage.getItem('user');
     if (savedToken && savedUser) {
       try {
         const parsed = JSON.parse(savedUser);
@@ -24,7 +28,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (parsed.role === 'USER') parsed.role = 'MANAGER';
         setToken(savedToken); setUser(parsed);
       } catch {
-        localStorage.removeItem('token'); localStorage.removeItem('user');
+        sessionStorage.removeItem('token'); sessionStorage.removeItem('user');
       }
     }
     setIsLoading(false);
@@ -38,10 +42,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       pending = true;
       try {
         const res = await api.get('/auth/me', { signal: controller.signal });
-        if (!controller.signal.aborted && localStorage.getItem('token') === token) {
+        if (!controller.signal.aborted && sessionStorage.getItem('token') === token) {
           const updated = res.data.user as User;
           setUser(prev => JSON.stringify(prev) === JSON.stringify(updated) ? prev : updated);
-          localStorage.setItem('user', JSON.stringify(updated));
+          sessionStorage.setItem('user', JSON.stringify(updated));
         }
       } catch { /* Network failures preserve the current view; the server authorizes every operation. */ }
       finally { pending = false; }
@@ -52,11 +56,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener('focus', refresh); document.removeEventListener('visibilitychange', refresh); };
   }, [token]);
   const login = (newToken: string, newUser: User) => {
-    localStorage.setItem('token', newToken); localStorage.setItem('user', JSON.stringify(newUser));
+    if (user?.id !== newUser.id || user?.tenantId !== newUser.tenantId) { void queryClient.cancelQueries(); queryClient.clear(); }
+    sessionStorage.setItem('token', newToken); sessionStorage.setItem('user', JSON.stringify(newUser));
     setToken(newToken); setUser(newUser);
   };
   const logout = () => {
-    for (const key of ['token', 'user', 'impersonating', '__prev_session_token', '__prev_session_user']) localStorage.removeItem(key);
+    void queryClient.cancelQueries(); queryClient.clear();
+    for (const key of ['token', 'user', 'impersonating', '__prev_session_token', '__prev_session_user']) sessionStorage.removeItem(key);
     setToken(null); setUser(null);
   };
   return <AuthContext.Provider value={{ user, token, login, logout, isAuthenticated: !!user, isLoading }}>{children}</AuthContext.Provider>;

@@ -50,44 +50,18 @@ export class CreditsService {
     return credit;
   }
 
-  async addPayment(id: string, addPaymentDto: AddPaymentDto) {
-    const { amount, paymentMethod, cashShiftId } = addPaymentDto;
-
-    const credit = await this.findOne(id);
-
-    if (credit.status === 'PAID') {
-      throw new BadRequestException('Credit is already paid');
-    }
-
-    if (amount > credit.balance) {
-      throw new BadRequestException('Payment amount exceeds balance');
-    }
-
-    const newBalance = credit.balance - amount;
-    const status = newBalance <= 0 ? 'PAID' : 'OPEN';
-
-    return this.prisma.$transaction(async (prisma) => {
-      // Create payment record
-      await prisma.creditPayment.create({
-        data: {
-          creditId: id,
-          amount,
-          paymentMethod,
-          cashShiftId,
-        },
-      });
-
-      // Update credit balance and status
-      return prisma.credit.update({
-        where: { id },
-        data: {
-          balance: newBalance,
-          status,
-        },
-        include: {
-          payments: true,
-        },
-      });
+  async addPayment(id: string, dto: AddPaymentDto, tenantId: string, userId: string) {
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRawUnsafe('SELECT "id" FROM "CashShift" WHERE "openedById"=$1 AND "status"=\'OPEN\' FOR UPDATE', userId);
+      const shift = await tx.cashShift.findFirst({ where: { openedById: userId, status: 'OPEN', branch: { tenantId } } });
+      if (!shift || dto.cashShiftId && dto.cashShiftId !== shift.id) throw new BadRequestException('Abre tu propia caja antes de registrar el abono.');
+      await tx.$queryRawUnsafe('SELECT "id" FROM "Credit" WHERE "id"=$1 FOR UPDATE', id);
+      const credit = await tx.credit.findFirst({ where: { id, tenantId } });
+      if (!credit) throw new NotFoundException('Credito no encontrado.');
+      if (credit.status === 'PAID' || dto.amount > credit.balance) throw new BadRequestException('El abono supera el saldo pendiente.');
+      await tx.creditPayment.create({ data: { creditId: id, amount: dto.amount, paymentMethod: dto.paymentMethod, cashShiftId: shift.id } });
+      const balance = credit.balance - dto.amount;
+      return tx.credit.update({ where: { id }, data: { balance, status: balance <= 0 ? 'PAID' : 'OPEN' }, include: { payments: true } });
     });
   }
 }

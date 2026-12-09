@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { clearSession, isCurrentSessionError } from '../lib/session-errors';
 
 // In development, we use the '/api' prefix to let Vite proxy handle the requests
 // In production (Docker), VITE_API_URL should be set to '/api' or the full URL
@@ -23,8 +24,8 @@ export const api = apiClient;
 apiClient.interceptors.request.use(
     (config) => {
         // Add auth token here if needed
-        const token = localStorage.getItem('token');
-        if (token) {
+        const token = sessionStorage.getItem('token');
+        if (token && !config.headers.Authorization) {
             config.headers.Authorization = `Bearer ${token}`;
         }
         return config;
@@ -39,6 +40,10 @@ apiClient.interceptors.response.use(
     (response) => response,
     (error) => {
         if (error.response) {
+            if (isCurrentSessionError(error)) {
+                clearSession();
+                window.location.href = '/login';
+            }
             // Server responded with error status
             console.error('API Error:', error.response.data);
         } else if (error.request) {

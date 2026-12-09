@@ -1,3 +1,5 @@
+# Use only built-in Windows PowerShell modules, even when launched from PowerShell 7.
+$env:PSModulePath = Join-Path $PSHOME 'Modules'
 $ErrorActionPreference = 'Stop'
 $destination = [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'NexoPOS\Print'))
 $configPath = Join-Path $destination 'config.json'

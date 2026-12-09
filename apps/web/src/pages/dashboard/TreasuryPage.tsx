@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState, useEffect, useCallback } from 'react';
 import { DashboardLayout } from '../../components/dashboard/DashboardLayout';
 import { useTreasuryReceivables, useTreasuryCashFlow, useTreasuryMaturities } from '../../hooks/useTreasury';
@@ -321,6 +322,30 @@ function ShiftHistoryTab({ tenantId }: { tenantId: string }) {
 
 // ── Main Page ──────────────────────────────────────────────────────────────────
 
+function OpenCashiers() {
+  const { user } = useAuth();
+  const { data: shifts = [], isLoading, isError } = useQuery<{
+    id: string; initialAmount: number | string; startTime: string;
+    openedBy: { name: string | null; email: string }; branch: { name: string };
+  }[]>({
+    queryKey: ['open-cashiers', user?.tenantId, user?.branchId],
+    queryFn: async () => (await api.get('/shifts/open')).data,
+    enabled: !!user && user.role !== 'CASHIER',
+    refetchInterval: 30000,
+  });
+  return <section className="rounded-xl border border-border bg-card p-5 space-y-3">
+    <h2 className="font-semibold">Cajas abiertas por cajero</h2>
+    <p className="text-sm text-muted-foreground">Cada cajero tiene su propio saldo y cierre.</p>
+    {isLoading ? <p>Cargando cajas...</p> : isError ? <p>No se pudieron cargar las cajas.</p> : !shifts.length ? <p>No hay cajas abiertas.</p> :
+      <div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr>
+        <th className="p-2">Cajero</th><th className="p-2">Sucursal</th><th className="p-2">Apertura</th><th className="p-2 text-right">Monto inicial</th>
+      </tr></thead><tbody>{shifts.map(shift => <tr key={shift.id} className="border-t border-border">
+        <td className="p-2">{shift.openedBy.name || shift.openedBy.email}</td><td className="p-2">{shift.branch.name}</td>
+        <td className="p-2">{new Date(shift.startTime).toLocaleString('es-CL')}</td><td className="p-2 text-right">{fmt(shift.initialAmount)}</td>
+      </tr>)}</tbody></table></div>}
+  </section>;
+}
+
 export function TreasuryPage() {
   const { user } = useAuth();
   const tenantId = user?.tenantId ?? '';
@@ -344,6 +369,8 @@ export function TreasuryPage() {
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold text-foreground">Tesorería</h1>
         </div>
+
+        <OpenCashiers />
 
         {/* Tabs */}
         <div className="border-b border-border">

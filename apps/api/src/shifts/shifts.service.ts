@@ -2,6 +2,8 @@ import {
   Injectable,
   BadRequestException,
   NotFoundException,
+  ForbiddenException,
+  ConflictException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
@@ -20,52 +22,46 @@ export class ShiftsService {
     userId: string,
     initialAmount: number,
   ) {
-    // Check if there is already an open shift for this branch
-    const existingShift = await this.prisma.cashShift.findFirst({
-      where: {
-        branchId,
-        status: 'OPEN',
-      },
-    });
-
-    if (existingShift) {
-      throw new BadRequestException(
-        'There is already an open shift for this branch.',
-      );
-    }
-
-    return this.prisma.cashShift.create({
-      data: {
-        branchId,
-        openedById: userId,
-        initialAmount,
-        status: 'OPEN',
-        startTime: new Date(),
-      },
+    return this.prisma.$transaction(async tx => {
+      // Serialize openings for this operator, without blocking other cashiers.
+      await tx.$queryRawUnsafe('SELECT "id" FROM "User" WHERE "id"=$1 FOR UPDATE', userId);
+      const operator = await tx.user.findFirst({ where: { id: userId, tenantId, isActive: true } });
+      const branch = await tx.branch.findFirst({ where: { id: branchId, tenantId, isActive: true } });
+      if (!operator || !branch || !['TENANT_ADMIN', 'SUPER_ADMIN'].includes(operator.role) && operator.branchId !== branchId) {
+        throw new ForbiddenException('El cajero no puede operar en esta sucursal.');
+      }
+      const existing = await tx.cashShift.findFirst({ where: { openedById: userId, status: 'OPEN' } });
+      if (existing) {
+        if (existing.branchId !== branchId) throw new ConflictException('Ya tienes una caja abierta en otra sucursal. Cierrala antes de continuar.');
+        return existing; // Retrying an opening never overwrites the initial amount.
+      }
+      return tx.cashShift.create({ data: { branchId, openedById: userId, initialAmount, status: 'OPEN' } });
     });
   }
 
-  async closeShift(shiftId: string, userId: string, finalAmount: number) {
-    return this.prisma.$transaction((tx) => this.closeLockedShift(tx, shiftId, userId, finalAmount));
+  async closeShift(shiftId: string, userId: string, finalAmount: number, tenantId: string) {
+    return this.prisma.$transaction((tx) => this.closeLockedShift(tx, shiftId, userId, finalAmount, tenantId));
   }
 
-  private async closeLockedShift(tx: Prisma.TransactionClient, shiftId: string, userId: string, finalAmount: number) {
+  private async closeLockedShift(tx: Prisma.TransactionClient, shiftId: string, userId: string, finalAmount: number, tenantId: string) {
     await tx.$queryRawUnsafe('SELECT "id" FROM "CashShift" WHERE "id"=$1 FOR UPDATE', shiftId);
     const shift = await tx.cashShift.findUnique({
       where: { id: shiftId },
       include: {
-        sales: {
-          include: {
-            payments: true,
-          },
-        },
+        sales: { select: { status: true, dteType: true, dteFolio: true,
+          payments: { select: { paymentMethod: true, amount: true } } } },
         branch: true,
+        creditPayments: true,
         openedBy: true, // Include User relation
       },
     });
 
     if (!shift) {
       throw new NotFoundException('Shift not found');
+    }
+
+    if (shift.branch.tenantId !== tenantId || shift.openedById !== userId) {
+      throw new ForbiddenException('Solo puedes cerrar tu propia caja.');
     }
 
     if (shift.status !== 'OPEN') {
@@ -118,7 +114,7 @@ export class ShiftsService {
 
     // Expected = Initial + Cash Sales
     const expectedAmount =
-      Number(shift.initialAmount) + totalsByMethod.EFECTIVO;
+      Number(shift.initialAmount) + totalsByMethod.EFECTIVO + shift.creditPayments.filter(p => p.paymentMethod === 'EFECTIVO').reduce((sum, p) => sum + p.amount, 0);
     const difference = finalAmount - expectedAmount;
 
     // Get closer name (current user) - ideally we should fetch the user, but for now we might use ID or fetch it.
@@ -136,6 +132,7 @@ export class ShiftsService {
       expectedAmount,
       difference,
       totalSales,
+      creditCollections: shift.creditPayments.filter(p => p.paymentMethod === 'EFECTIVO').reduce((sum, p) => sum + p.amount, 0),
       paymentMethods: totalsByMethod,
       taxSummary: {
         totalNet,
@@ -172,13 +169,39 @@ export class ShiftsService {
     };
   }
 
-  async getCurrentShift(branchId: string) {
+  async getCurrentShift(branchId: string, tenantId: string, userId: string) {
     return this.prisma.cashShift.findFirst({
       where: {
         branchId,
+        branch: { tenantId },
+        openedById: userId,
         status: 'OPEN',
       },
     });
+  }
+
+  async getOpenShifts(tenantId: string, branchId?: string) {
+    return this.prisma.cashShift.findMany({
+      where: { status: 'OPEN', branch: { tenantId }, ...(branchId ? { branchId } : {}) },
+      select: { id: true, branchId: true, openedById: true, initialAmount: true, startTime: true,
+        openedBy: { select: { name: true, email: true } }, branch: { select: { name: true } } },
+      orderBy: { startTime: 'asc' },
+    });
+  }
+
+  async getOpenOverview(tenantId: string, branchId?: string) {
+    const where = { status: 'OPEN', branch: { tenantId }, ...(branchId ? { branchId } : {}) };
+    const sale = { status: 'COMPLETED', cashShift: where };
+    const [shifts, payments, refunds] = await Promise.all([
+      this.prisma.cashShift.aggregate({ where, _count: true, _sum: { initialAmount: true } }),
+      this.prisma.payment.groupBy({ by: ['paymentMethod'], where: { sale: { ...sale, dteType: { not: 61 } } }, _sum: { amount: true } }),
+      this.prisma.payment.groupBy({ by: ['paymentMethod'], where: { sale: { ...sale, dteType: 61 } }, _sum: { amount: true } }),
+    ]);
+    const paymentMethods = { EFECTIVO: 0, DEBITO: 0, CREDITO: 0, TRANSFERENCIA: 0 };
+    for (const [rows, sign] of [[payments, 1], [refunds, -1]] as const) {
+      for (const row of rows) if (row.paymentMethod in paymentMethods) paymentMethods[row.paymentMethod] += sign * Number(row._sum?.amount ?? 0);
+    }
+    return { active: shifts._count > 0, openCashiers: shifts._count, initialAmount: Number(shifts._sum.initialAmount ?? 0), paymentMethods };
   }
 
   async getShiftHistory(
@@ -188,6 +211,7 @@ export class ShiftsService {
     limit = 20,
     from?: string,
     to?: string,
+    userId?: string,
   ) {
     const where: Record<string, any> = {
       status: 'CLOSED',
@@ -195,6 +219,7 @@ export class ShiftsService {
     };
 
     if (branchId) where.branchId = branchId;
+    if (userId) where.openedById = userId;
 
     if (from || to) {
       where.startTime = {};
@@ -225,16 +250,20 @@ export class ShiftsService {
     };
   }
 
-  async getShiftSummary(shiftId: string) {
+  async getShiftSummary(shiftId: string, tenantId: string, userId: string, role: string, actorBranchId?: string) {
     const shift = await this.prisma.cashShift.findUnique({
       where: { id: shiftId },
       include: {
-        sales: { include: { payments: true } },
+        sales: { select: { status: true, dteType: true, payments: { select: { paymentMethod: true, amount: true } } } },
         openedBy: true,
+        branch: true,
+        creditPayments: true,
       },
     });
 
-    if (!shift) throw new NotFoundException('Shift not found');
+    if (!shift || shift.branch.tenantId !== tenantId) throw new NotFoundException('Caja no encontrada.');
+    if (role === 'MANAGER' && shift.branchId !== actorBranchId) throw new ForbiddenException('Solo puedes consultar cajas de tu sucursal.');
+    if (role === 'CASHIER' && shift.openedById !== userId) throw new ForbiddenException('Solo puedes consultar tu propia caja.');
 
     const totalsByMethod = { EFECTIVO: 0, DEBITO: 0, CREDITO: 0, TRANSFERENCIA: 0 };
     let totalSales = 0;
@@ -263,8 +292,9 @@ export class ShiftsService {
       initialAmount: Number(shift.initialAmount),
       salesCount: shift.sales.length,
       totalSales,
+      creditCollections: shift.creditPayments.filter(p => p.paymentMethod === 'EFECTIVO').reduce((sum, p) => sum + p.amount, 0),
       paymentMethods: totalsByMethod,
-      expectedAmount: Number(shift.initialAmount) + totalsByMethod.EFECTIVO,
+      expectedAmount: Number(shift.initialAmount) + totalsByMethod.EFECTIVO + shift.creditPayments.filter(p => p.paymentMethod === 'EFECTIVO').reduce((sum, p) => sum + p.amount, 0),
     };
   }
 }

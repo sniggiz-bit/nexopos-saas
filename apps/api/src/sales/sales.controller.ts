@@ -94,7 +94,7 @@ export class SalesController {
     @Body() payments: CreatePaymentDto[],
     @CurrentUser() user: any,
   ) {
-    return this.salesService.completePreSale(id, user.tenantId, payments);
+    return this.salesService.completePreSale(id, user.tenantId, payments, user.id);
   }
 
   @Get(':id/nota-credito')

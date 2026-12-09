@@ -11,6 +11,7 @@ export interface CreateQuoteItemData {
 }
 
 export interface CreateQuoteData {
+    includeIva?: boolean;
     tenantId: string;
     customerId?: string;
     userId?: string;

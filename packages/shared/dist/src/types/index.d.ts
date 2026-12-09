@@ -6,6 +6,7 @@ export interface Tenant {
     rut?: string | null;
     giro?: string | null;
     address?: string | null;
+    logoUrl?: string | null;
     status: string;
     createdAt: string | Date;
     updatedAt: string | Date;
@@ -62,6 +63,7 @@ export interface Customer {
     giro?: string;
     address?: string;
     comuna?: string;
+    city?: string;
     email?: string;
     phone?: string;
     tenantId: string;

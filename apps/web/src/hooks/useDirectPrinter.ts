@@ -30,6 +30,6 @@ export function useDirectPrinter() {
         if (defaultFormat === 'A4') setDefaultFormat('80mm');
     }, [local.status, setDirectConnection, setUseWebSerial, defaultFormat, setDefaultFormat]);
     return directConnection === 'local'
-        ? { ...local, connect: localPrinter.connect, cancelConnect: () => undefined, disconnect: localPrinter.disconnect, printBytes: localPrinter.printBytes, isConnected: local.status === 'connected', localError: local.error }
+        ? { ...local, connect: (_baudRate?: number) => localPrinter.connect(), cancelConnect: () => undefined, disconnect: localPrinter.disconnect, printBytes: localPrinter.printBytes, isConnected: local.status === 'connected', localError: local.error }
         : { ...serial, printers: [], printer: '', localError: local.error };
 }

@@ -299,6 +299,7 @@ model Sale {
   @@index([tenantId])
   @@index([branchId])
   @@index([createdAt])
+  @@index([cashShiftId, status])
   @@unique([tenantId, offlineId])
 }
 
@@ -320,6 +321,8 @@ model Payment {
   paymentMethod PaymentMethod
   createdAt     DateTime      @default(now())
   sale          Sale          @relation(fields: [saleId], references: [id])
+
+  @@index([saleId])
 }
 
 enum PaymentMethod {
@@ -404,6 +407,7 @@ model CashShift {
   updatedAt      DateTime        @updatedAt
 
   @@index([branchId])
+  @@index([branchId, status, openedById])
 }
 
 model Customer {
@@ -504,6 +508,8 @@ model CreditPayment {
   createdAt     DateTime   @default(now())
   credit        Credit     @relation(fields: [creditId], references: [id])
   cashShift     CashShift? @relation(fields: [cashShiftId], references: [id])
+
+  @@index([cashShiftId])
 }
 
 model StockMovement {

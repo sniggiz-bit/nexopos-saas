@@ -20,3 +20,6 @@ postgres_data_v15
 docs
 **/*.log
 **/*.tsbuildinfo
+
+apps/print-agent/.build
+apps/web/public/downloads/nexopos-print-*

@@ -68,8 +68,9 @@ export class JwtAuthGuard implements CanActivate {
       const branchOperation = /^\/(sales|shifts|inventory|purchases|transfers|transbank|treasury)(\/|$)/.test(path) || path.startsWith('/products') && (Number(request.body?.stock) > 0 || request.method === 'PATCH' && request.body?.stock !== undefined);
       const shiftId = request.body?.shiftId || request.body?.cashShiftId || request.params?.shiftId;
       if (typeof shiftId === 'string') {
-        const shift = await this.prisma.cashShift.findFirst({ where: { id: shiftId, branch: { tenantId: user.tenantId } }, select: { branchId: true } });
+        const shift = await this.prisma.cashShift.findFirst({ where: { id: shiftId, branch: { tenantId: user.tenantId } }, select: { branchId: true, openedById: true } });
         if (!shift) throw new ForbiddenException('La caja no pertenece a tu empresa.');
+        if (writes && shift.openedById !== user.id) throw new ForbiddenException('Solo puedes operar tu propia caja.');
         if (!ids.includes(shift.branchId)) ids.push(shift.branchId);
       }
       if (writes && request.params?.id && path.startsWith('/sales/')) {

@@ -6,7 +6,7 @@ const password = 'Fixture-password-1842';
 async function auth(page, token, user) {
   await page.goto(origin);
   await page.evaluate(({ token, user }) => {
-    localStorage.clear(); localStorage.setItem('token', token); localStorage.setItem('user', JSON.stringify(user));
+    localStorage.clear(); sessionStorage.setItem('token', token); sessionStorage.setItem('user', JSON.stringify(user));
   }, { token, user });
 }
 (async () => {

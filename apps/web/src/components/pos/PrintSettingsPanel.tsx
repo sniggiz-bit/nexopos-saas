@@ -15,8 +15,15 @@ export function PrintSettingsPanel({ compact = false, onClose }: PrintSettingsPa
         serialBaudRate, setSerialBaudRate, columns80, setColumns80, cutPaper, setCutPaper, directConnection, setDirectConnection } = usePrintSettings();
     const [testResult, setTestResult] = useState<string | null>(null);
     const [testing, setTesting] = useState(false);
+    const [installRequested, setInstallRequested] = useState(false);
     const modeId = useId();
     const direct = useWebSerial && defaultFormat !== 'A4';
+    const prepareInstall = () => {
+        setInstallRequested(true);
+        setDirectConnection('local'); setUseWebSerial(true);
+        if (defaultFormat === 'A4') setDefaultFormat('80mm');
+        void localPrinter.connect();
+    };
     const busy = isPrinting || testing || status === 'connecting';
     const statusInfo = {
         connected: { label: directConnection === 'local' ? 'Conectado (Windows)' : 'Conectado (serial)', icon: CheckCircle2, color: 'text-emerald-500' },
@@ -29,7 +36,7 @@ export function PrintSettingsPanel({ compact = false, onClose }: PrintSettingsPa
     const printTest = async () => {
         setTesting(true); setTestResult(null);
         try {
-            if (direct && defaultFormat !== 'A4') {
+            if (direct) {
                 const sent = await printBytes(generatePrinterTest(defaultFormat, { columns80, cutPaper }));
                 setTestResult(sent ? 'Prueba enviada al puerto. Comprueba el texto y el ancho en el papel.' : 'Conecta la impresora para enviar la prueba.');
             } else {
@@ -48,6 +55,15 @@ export function PrintSettingsPanel({ compact = false, onClose }: PrintSettingsPa
             {onClose && <button type="button" onClick={onClose} aria-label="Cerrar configuración de impresión" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><X className="h-4 w-4" /></button>}
         </div>
         <div data-testid="print-settings-scroll" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
+            <section aria-label="Instalar impresora" className="space-y-3 rounded-lg border border-primary/25 bg-primary/5 p-3">
+                <div><p className="text-sm font-semibold">Instalar impresora en este equipo</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Para Windows 10 u 11 de 64 bits. Una sola instalación, con todos los componentes incluidos. La impresora debe estar instalada en Windows.</p></div>
+                {direct && directConnection === 'local' && isConnected ? <p role="status" className="text-xs font-medium text-emerald-600">Impresora lista: {printer}. Pulsa Imprimir prueba sin venta.</p> : <>
+                    <ol className="list-decimal space-y-1 pl-4 text-xs leading-5 text-muted-foreground"><li>Descarga y abre el instalador.</li><li>Vuelve a esta pestaña y elige tu impresora.</li><li>Pulsa Imprimir prueba sin venta.</li></ol>
+                    <a href="/downloads/nexopos-print-installer.exe" download onClick={prepareInstall} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Printer className="h-4 w-4" />{installRequested ? 'Descargar instalador nuevamente' : 'Descargar e instalar impresora'}</a>
+                    {installRequested && <p role="status" className="text-xs leading-5 text-muted-foreground">Abre el archivo descargado. Puedes mantener esta pestaña abierta: detectaremos el conector cuando termine la instalación. Autoriza el acceso local si el navegador lo solicita.</p>}
+                </>}
+                <a href={localPrinterSetupUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-xs text-primary underline">Abrir diagnóstico del conector</a>
+            </section>
             <fieldset className="space-y-2">
                 <legend className="text-xs font-semibold text-foreground">Formato de papel</legend>
                 <div className="grid grid-cols-3 gap-2">
@@ -74,7 +90,7 @@ export function PrintSettingsPanel({ compact = false, onClose }: PrintSettingsPa
                 </div>
                 {directConnection === 'local' ? <div className="space-y-2">
                     <p className="text-[11px] leading-4 text-muted-foreground">Usa una impresora térmica ESC/POS instalada en Windows, sin filtro de marca ni puerto COM.</p>
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs"><a href={localPrinterSetupUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">Abrir conector local</a><a href="/downloads/nexopos-print-windows.zip" download className="text-primary underline">Descargar conector Windows</a></div>
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs"><a href={localPrinterSetupUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">Abrir conector local</a><a href="/downloads/nexopos-print-installer.exe" download onClick={prepareInstall} className="text-primary underline">Instalar o actualizar conector</a></div>
                     {printers.length > 0 && <label className="block space-y-1 text-[11px]"><span>Impresora instalada</span><select aria-label="Impresora instalada" value={printer} disabled={busy} onChange={e => void localPrinter.select(e.target.value)} className="h-9 w-full rounded-md border border-border bg-background px-2 text-xs"><option value="">Selecciona una impresora</option>{printers.map(p => <option key={p.name} value={p.name} disabled={p.offline}>{p.name}{p.default ? ' · predeterminada' : ''}{p.offline ? ' · sin conexión' : ''}</option>)}</select></label>}
                 </div> : <p className="text-[11px] leading-4 text-muted-foreground">Requiere una impresora ESC/POS con puerto COM. Una impresora instalada en USB001 o similar usa la opción Impresoras de Windows.</p>}
                 {status === 'unavailable' && <p role="status" className="text-xs text-amber-500">Este navegador no permite abrir puertos COM. Elige Impresoras de Windows para usar el conector local.</p>}
