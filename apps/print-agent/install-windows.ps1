@@ -84,7 +84,9 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'uninstall-windows.ps1') -Destin
 $launcher = Join-Path $destination 'launch-hidden.ps1'
 $startupShell = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $command = '"' + $startupShell + '" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $launcher + '"'
-New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'NexoPOSPrint' -Value $command -PropertyType String -Force | Out-Null
+$startupKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+if (-not (Test-Path -LiteralPath $startupKey)) { New-Item -Path $startupKey -Force | Out-Null }
+New-ItemProperty -Path $startupKey -Name 'NexoPOSPrint' -Value $command -PropertyType String -Force | Out-Null
 $process = Start-Process -FilePath $nodePath -ArgumentList @('"' + $server + '"') -WindowStyle Hidden -PassThru -RedirectStandardOutput (Join-Path $destination 'agent.log') -RedirectStandardError (Join-Path $destination 'agent-error.log')
 Start-Sleep -Seconds 2
 if ($process.HasExited) { throw 'El conector no pudo iniciarse. Revisa agent-error.log en la carpeta de instalacion.' }
