@@ -49,7 +49,7 @@ Section
   File "${PAYLOAD_DIR}\runtime\runtime.json"
   SetOutPath "$TEMP"
   DetailPrint "Preparando impresion en este equipo..."
-  nsExec::ExecToStack '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\payload\install-windows.ps1" -NoBrowser'
+  nsExec::ExecToStack '"$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\payload\install-windows.ps1" -NoBrowser'
   Pop $0
   Pop $1
   FileOpen $2 "$TEMP\nexopos-print-install.log" w

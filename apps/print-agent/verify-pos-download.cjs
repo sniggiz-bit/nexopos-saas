@@ -5,6 +5,8 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../web/dist');
+const remote = process.env.NEXOPOS_VERIFY_BASE;
+if (remote && remote !== 'https://nexopos.cl') throw Error('Unexpected verification origin');
 const user = { id: 'installer-test-cashier', name: 'Cajero de prueba', email: 'fixture@example.test', role: 'CASHIER', tenantId: 'installer-test-company', branchId: 'installer-test-branch', modules: ['POS'] };
 const server = http.createServer((request, response) => {
   const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
@@ -15,7 +17,8 @@ const server = http.createServer((request, response) => {
   response.writeHead(200, { 'Content-Type': mime }); fs.createReadStream(file).pipe(response);
 });
 (async () => {
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  if (!remote) await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  fs.mkdirSync(path.join(__dirname, '.build'), { recursive: true });
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
     const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1366, height: 900 } });
@@ -40,7 +43,7 @@ const server = http.createServer((request, response) => {
       sessionStorage.setItem('token', 'installer-test-token'); sessionStorage.setItem('user', JSON.stringify(user));
       localStorage.setItem('nexopos_print_settings', JSON.stringify({ defaultFormat: '80mm', useWebSerial: false, directConnection: 'local', autoPrint: false }));
     }, user);
-    const origin = 'http://127.0.0.1:' + server.address().port;
+    const origin = remote || 'http://127.0.0.1:' + server.address().port;
     await page.goto(origin + '/pos');
     await page.getByRole('button', { name: 'Configuraci\u00f3n de impresi\u00f3n', exact: true }).click();
     const install = page.getByRole('link', { name: 'Descargar e instalar impresora', exact: true });
@@ -52,8 +55,16 @@ const server = http.createServer((request, response) => {
     const received = path.join(__dirname, '.build/downloaded-installer.exe');
     await download.saveAs(received);
     const digest = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-    assert.equal(digest(received), digest(path.join(root, 'downloads/nexopos-print-installer.exe')));
-    assert.equal(digest(received), digest(path.resolve(__dirname, '../web/public/downloads/nexopos-print-installer.exe')));
+    assert.equal(fs.readFileSync(received).subarray(0, 2).toString(), 'MZ');
+    if (remote) {
+      const response = await fetch(origin + '/downloads/nexopos-print-installer.exe');
+      assert(response.ok);
+      assert.equal(digest(received), crypto.createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex'));
+    } else {
+      assert.equal(digest(received), digest(path.join(root, 'downloads/nexopos-print-installer.exe')));
+      assert.equal(digest(received), digest(path.resolve(__dirname, '../web/public/downloads/nexopos-print-installer.exe')));
+    }
+    console.log('Installer SHA-256: ' + digest(received));
     const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('nexopos_print_settings')));
     assert.equal(settings.directConnection, 'local'); assert.equal(settings.useWebSerial, true);
     assert.equal(await page.evaluate(() => sessionStorage.getItem('token')), 'installer-test-token');
@@ -61,5 +72,5 @@ const server = http.createServer((request, response) => {
     assert(page.url().endsWith('/pos'));
     await page.screenshot({ path: path.join(__dirname, '.build/install-panel.png') });
     console.log('PASS: installer downloaded from POS, checksum matches, same session preserved, no sale created.');
-  } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
+  } finally { await browser.close(); if (!remote) await new Promise(resolve => server.close(resolve)); }
 })().catch(error => { console.error(error); server.close(); process.exitCode = 1; });

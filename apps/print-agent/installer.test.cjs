@@ -34,6 +34,7 @@ test('installer includes only declared distribution files and needs no system No
   assert(!nsi.includes('File /r'), 'Do not accidentally bundle previous customer credentials');
   assert(nsi.includes('runtime\\node.exe'));
   assert(nsi.includes('RequestExecutionLevel user'));
+  assert(nsi.includes('$WINDIR\\Sysnative\\WindowsPowerShell'), 'Use native 64-bit Windows PowerShell from the 32-bit installer');
   assert(!nsi.includes('ExecShell'), 'Installation must return to the existing POS tab');
   const install = fs.readFileSync(path.join(__dirname, 'install-windows.ps1'), 'utf8');
   assert(!install.includes('Get-Command node'));
