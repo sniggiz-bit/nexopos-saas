@@ -64,7 +64,13 @@ if (-not $cert -or $cert.NotAfter -lt (Get-Date).AddDays(30)) {
 }
 $server = Join-Path $destination 'server.cjs'
 $running = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($server) })
-foreach ($process in $running) { Stop-Process -Id $process.ProcessId -ErrorAction Stop }
+foreach ($process in $running) {
+    $agent = [Diagnostics.Process]::GetProcessById($process.ProcessId)
+    try {
+        Stop-Process -Id $process.ProcessId -ErrorAction Stop
+        if (-not $agent.WaitForExit(15000)) { throw 'El conector anterior no pudo cerrarse. Vuelve a intentar la actualizacion.' }
+    } finally { $agent.Dispose() }
+}
 $runtimeDestination = Join-Path $destination 'runtime'
 if ((Test-Path -LiteralPath $runtimeDestination) -and ((Get-Item -LiteralPath $runtimeDestination).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'La carpeta de componentes no puede ser un enlace.' }
 New-Item -ItemType Directory -Path $runtimeDestination -Force | Out-Null
