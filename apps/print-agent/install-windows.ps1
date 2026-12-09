@@ -50,7 +50,8 @@ if (-not $cert -or $cert.NotAfter -lt (Get-Date).AddDays(30)) {
     Export-PfxCertificate -Cert $cert -FilePath (Join-Path $destination 'localhost.pfx') -Password $secure | Out-Null
     $publicCert = Join-Path $destination 'localhost.cer'
     Export-Certificate -Cert $cert -FilePath $publicCert | Out-Null
-    Import-Certificate -FilePath $publicCert -CertStoreLocation 'Cert:\CurrentUser\Root' | Out-Null
+    & (Join-Path $env:WINDIR 'System32\certutil.exe') -user -f -addstore Root $publicCert | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo preparar el certificado local del usuario.' }
     $config.thumbprint = $cert.Thumbprint
     $config | ConvertTo-Json | Set-Content -LiteralPath $configPath -Encoding UTF8
     if ($oldThumbprint -match '^[a-fA-F0-9]{40}$') {
