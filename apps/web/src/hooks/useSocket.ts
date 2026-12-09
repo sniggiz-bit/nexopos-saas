@@ -1,3 +1,4 @@
+import { useAuth } from '../context/AuthContext';
 import { useEffect, useRef, useState } from 'react';
 import { io, Socket } from 'socket.io-client';
 
@@ -22,11 +23,14 @@ const SOCKET_URL = (import.meta.env.VITE_API_URL || (typeof window !== 'undefine
  *   }, [socket]);
  */
 export function useSocket(): Socket | null {
+  const { user, token } = useAuth();
   const socketRef = useRef<Socket | null>(null);
   const [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
+    if (!user || !token) return;
     const newSocket = io(`${SOCKET_URL}/events`, {
+      auth: { token, tenantId: user.tenantId },
       transports: ['websocket', 'polling'],
       reconnectionAttempts: 5,
       reconnectionDelay: 2000,
@@ -51,7 +55,7 @@ export function useSocket(): Socket | null {
       newSocket.disconnect();
       socketRef.current = null;
     };
-  }, []);
+  }, [token, user?.tenantId]);
 
   return socket;
 }

@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, Request } from '@nestjs/common';
 import { CreditsService } from './credits.service';
 import { CreateCreditDto } from './dto/create-credit.dto';
 import { AddPaymentDto } from './dto/add-payment.dto';
@@ -26,7 +26,7 @@ export class CreditsController {
   }
 
   @Post(':id/pay')
-  addPayment(@Param('id') id: string, @Body() addPaymentDto: AddPaymentDto) {
-    return this.creditsService.addPayment(id, addPaymentDto);
+  addPayment(@Param('id') id: string, @Body() addPaymentDto: AddPaymentDto, @Request() req: any) {
+    return this.creditsService.addPayment(id, addPaymentDto, req.user.tenantId, req.user.sub);
   }
 }

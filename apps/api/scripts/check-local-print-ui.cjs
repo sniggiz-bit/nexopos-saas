@@ -42,7 +42,7 @@ const local = 'https://localhost:18443';
         else if (path === '/api/products') body = { data: [product], total: 1, page: 1, limit: 50, totalPages: 1 };
         else if (['/api/categories', '/api/customers', '/api/quotes'].includes(path)) body = [];
         else if (path === '/api/branches') body = [{ id: user.branchId, name: 'Sucursal de prueba' }];
-        else if (path.startsWith('/api/shifts/current/')) body = { id: 'shift-fixture', branchId: user.branchId, status: 'OPEN', startTime: new Date().toISOString(), openedByUserId: user.id, initialAmount: 0 };
+        else if (path.startsWith('/api/shifts/current/')) body = { id: 'shift-fixture', branchId: user.branchId, status: 'OPEN', startTime: new Date().toISOString(), openedById: user.id, initialAmount: 0 };
         else if (path === '/api/tenants/' + user.tenantId) body = { id: user.tenantId, name: 'Prueba USB', settings: {} };
         else if (path === '/api/dte-config/sales-mode') body = { mode };
         else if (path === '/api/sales' && req.method() === 'POST') {
@@ -57,7 +57,7 @@ const local = 'https://localhost:18443';
         return route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
       });
       await page.goto(origin);
-      await page.evaluate(({ token, user }) => { localStorage.clear(); localStorage.setItem('token', token); localStorage.setItem('user', JSON.stringify(user)); }, { token: fixture.customerToken, user });
+      await page.evaluate(({ token, user }) => { localStorage.clear(); sessionStorage.setItem('token', token); sessionStorage.setItem('user', JSON.stringify(user)); }, { token: fixture.customerToken, user });
       await page.goto(origin + '/pos#nexopos-printer=' + encodeURIComponent(JSON.stringify({ token, printer })));
       await page.getByRole('heading', { name: 'Punto de Venta', exact: true }).waitFor();
       await page.getByTitle('Configuración de impresión', { exact: true }).click();

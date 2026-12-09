@@ -7,8 +7,8 @@ async function auth(page, token, user) {
   await page.evaluate(
     ({ token, user }) => {
       localStorage.clear();
-      localStorage.setItem('token', token);
-      localStorage.setItem('user', JSON.stringify(user));
+      sessionStorage.setItem('token', token);
+      sessionStorage.setItem('user', JSON.stringify(user));
     },
     { token, user },
   );
@@ -103,7 +103,7 @@ async function noOverflow(page) {
     await userPage.setViewportSize({ width: 390, height: 844 });
     userPage.on('pageerror', (error) => (errors.push(error.message), console.error('BROWSER_ERROR: ' + error.message)));
     await userPage.addInitScript(() => { Object.defineProperty(Crypto.prototype, 'randomUUID', { value: undefined, configurable: true }); });
-    await auth(userPage, fixture.customerToken, fixture.customerUser); // localStorage is shared: restore admin before later admin navigation.
+    await auth(userPage, fixture.customerToken, fixture.customerUser); // Restore the admin identity explicitly in this tab.
     const headers = { Authorization: 'Bearer ' + fixture.customerToken };
     let history = await (
       await userPage.request.get(origin + '/api/support/chat', { headers })

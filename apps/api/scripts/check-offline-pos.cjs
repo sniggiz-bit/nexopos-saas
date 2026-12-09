@@ -92,7 +92,7 @@ const prisma = new PrismaClient();
     const shifts = new ShiftsService(prisma, { generateTextReport: () => 'report' });
     const saleDuringClose = racingSales.createSale(makeSale({ shiftId: nextShift.id, receiptReference: 'BOLETA CONTINGENCIA 86' }));
     await Promise.race([waiting, saleDuringClose]);
-    const closing = shifts.closeShift(nextShift.id, operator.id, 1600);
+    const closing = shifts.closeShift(nextShift.id, operator.id, 1600, tenant.id);
     commit();
     await saleDuringClose;
     const closed = await closing;

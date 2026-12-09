@@ -21,6 +21,9 @@ permissions:
   contents: read
 
 jobs:
+  windows-installer:
+    uses: ./.github/workflows/print-installer.yml
+
   validate:
     name: Validate release images and focused checks
     runs-on: ubuntu-latest
@@ -32,7 +35,7 @@ jobs:
       - name: Check deployment and recovery procedure
         run: node apps/api/scripts/check-deployment.cjs
       - name: Check local print connector authentication and duplicate protection
-        run: node --test apps/print-agent/test.cjs apps/print-agent/worker.test.cjs
+        run: node --test apps/print-agent/test.cjs apps/print-agent/worker.test.cjs apps/print-agent/installer.test.cjs
       - name: Build API production image
         run: docker build -f apps/api/Dockerfile.prod -t nexopos-api-check .
       - name: Build API test image
@@ -47,7 +50,9 @@ jobs:
       - name: Check welcome messages and admin notifications
         run: |
           docker run --rm -v "$PWD/apps/api/scripts:/app/apps/api/scripts:ro" -v "$PWD/apps/web/src:/app/apps/web/src:ro" nexopos-api-tests node scripts/check-admin-notifications.cjs
-          docker run --rm -v "$PWD/apps/api/scripts:/app/apps/api/scripts:ro" nexopos-api-tests npm test -- --runInBand --runTestsByPath src/email/email.service.spec.ts src/email/welcome-emails.service.spec.ts src/auth/auth.service.spec.ts src/tenants/tenants.service.spec.ts src/admin/create-client.controller.spec.ts src/common/registration-rut.service.spec.ts src/common/registration-rut.controller.spec.ts src/users/users.service.spec.ts src/auth/resource-limit.guard.spec.ts src/dte/lioren-integrity.spec.ts src/dte/boleta-pdf.spec.ts src/support/support-assistant.spec.ts src/products/products.service.spec.ts
+          docker run --rm -v "$PWD/apps/api/scripts:/app/apps/api/scripts:ro" nexopos-api-tests npm test -- --runInBand --runTestsByPath src/email/email.service.spec.ts src/email/welcome-emails.service.spec.ts src/auth/auth.service.spec.ts src/tenants/tenants.service.spec.ts src/admin/create-client.controller.spec.ts src/common/registration-rut.service.spec.ts src/common/registration-rut.controller.spec.ts src/users/users.service.spec.ts src/auth/resource-limit.guard.spec.ts src/dte/lioren-integrity.spec.ts src/dte/boleta-pdf.spec.ts src/support/support-assistant.spec.ts src/products/products.service.spec.ts src/shifts/multicashier.spec.ts
+      - name: Check cashier session isolation
+        run: docker run --rm -w /app -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/apps/web/src:/app/apps/web/src:ro" nexopos-api-tests node scripts/test-pos-session.cjs
       - name: Check direct thermal printing widths and serial failures
         run: docker run --rm -v "$PWD/apps/api/scripts:/app/apps/api/scripts:ro" -v "$PWD/apps/web/src:/app/apps/web/src:ro" nexopos-api-tests node scripts/check-direct-print.cjs
       - name: Verify NexoPOS boleta and original PDF417 at printer resolution
@@ -76,6 +81,7 @@ jobs:
           docker run --rm --network release-check -v "$PWD/apps/api/scripts:/app/apps/api/scripts:ro" -e NEXOPOS_SUPPORT_CHECK=1 -e DATABASE_URL=postgresql://postgres:isolated-check@release-db:5432/migration_check nexopos-api-tests node scripts/check-support-migration.cjs before
           docker run --rm --network release-check -e DATABASE_URL=postgresql://postgres:isolated-check@release-db:5432/migration_check nexopos-api-check prisma db execute --schema prisma/schema.prisma --file prisma/migrations/20261119010000_support_assistant/migration.sql
           docker run --rm --network release-check -v "$PWD/apps/api/scripts:/app/apps/api/scripts:ro" -e NEXOPOS_SUPPORT_CHECK=1 -e DATABASE_URL=postgresql://postgres:isolated-check@release-db:5432/migration_check nexopos-api-tests node scripts/check-support-migration.cjs after
+          docker run --rm --network release-check -e DATABASE_URL=postgresql://postgres:isolated-check@release-db:5432/migration_check nexopos-api-check prisma db execute --schema prisma/schema.prisma --file prisma/migrations/20261208000000_multicashier_shifts/migration.sql
           docker run --rm --network release-check -e DATABASE_URL=postgresql://postgres:isolated-check@release-db:5432/release_check nexopos-api-check prisma db push --skip-generate
           mkdir -p "$RUNNER_TEMP/client-check-uploads" "$RUNNER_TEMP/client-check-results"
           docker run -d --name release-api --network release-check --network-alias api -v "$RUNNER_TEMP/client-check-uploads:/app/uploads" -e DATABASE_URL=postgresql://postgres:isolated-check@release-db:5432/release_check -e JWT_SECRET=isolated-ci-check-secret -e SUPPORT_WORKER_ENABLED=0 -e NODE_ENV=production nexopos-api-check node dist/main.js
@@ -126,7 +132,7 @@ jobs:
     name: Build, back up and deploy API and Web
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    needs: validate
+    needs: [validate, windows-installer]
     if: github.ref == 'refs/heads/main'
     steps:
       - name: Deploy the approved commit

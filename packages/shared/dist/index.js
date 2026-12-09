@@ -18,3 +18,4 @@ __exportStar(require("./src/types"), exports);
 __exportStar(require("./src/enums"), exports);
 __exportStar(require("./src/utils/rut"), exports);
 __exportStar(require("./src/utils/pricing"), exports);
+__exportStar(require("./src/utils/billing-label"), exports);

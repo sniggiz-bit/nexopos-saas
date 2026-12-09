@@ -36,7 +36,7 @@ const origin = 'http://release-web';
       else if (path === '/api/products') body = { data: [product], total: 1, page: 1, limit: 50, totalPages: 1 };
       else if (path === '/api/categories' || path === '/api/customers' || path === '/api/quotes') body = [];
       else if (path === '/api/branches') body = [{ id: user.branchId, name: 'Sucursal ficticia' }];
-      else if (path.startsWith('/api/shifts/current/')) body = { id: 'shift-fixture', branchId: user.branchId, status: 'OPEN', startTime: new Date().toISOString(), openedByUserId: user.id, initialAmount: 0 };
+      else if (path.startsWith('/api/shifts/current/')) body = { id: 'shift-fixture', branchId: user.branchId, status: 'OPEN', startTime: new Date().toISOString(), openedById: user.id, initialAmount: 0 };
       else if (path === '/api/tenants/' + user.tenantId) body = { id: user.tenantId, name: 'Negocio ficticio', settings: {} };
       else if (path === '/api/dte-config/sales-mode') {
         await route.fulfill({ status: unavailable ? 503 : 200, contentType: 'application/json', body: JSON.stringify(unavailable ? { message: 'Consulta no disponible' } : { mode }) }); return;
@@ -65,7 +65,7 @@ const origin = 'http://release-web';
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
     });
     await page.goto(origin);
-    await page.evaluate(({ token, user }) => { localStorage.clear(); localStorage.setItem('token', token); localStorage.setItem('user', JSON.stringify(user)); }, { token: fixture.customerToken, user });
+    await page.evaluate(({ token, user }) => { localStorage.clear(); sessionStorage.setItem('token', token); sessionStorage.setItem('user', JSON.stringify(user)); }, { token: fixture.customerToken, user });
     const openCheckout = async () => {
       await page.goto(origin + '/pos');
       try {

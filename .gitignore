@@ -35,3 +35,7 @@ prueba-*.js
 # Misc
 composite_image.py
 *.pyc
+
+# Private build tools, bundled runtime and generated print installers
+apps/print-agent/.build/
+apps/web/public/downloads/nexopos-print-*

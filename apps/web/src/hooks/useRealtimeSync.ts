@@ -6,7 +6,7 @@ const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
 const PRODUCT_QUERIES = [['products'], ['products-all']];
 const QUERY_KEYS_BY_EVENT: Record<string, string[][]> = {
-  'sale.created': [...PRODUCT_QUERIES, ['sales'], ['dashboard'], ['shifts']],
+  'sale.created': [...PRODUCT_QUERIES, ['sales'], ['dashboard'], ['shifts'], ['shift-live-summary']],
   'purchase.created': [...PRODUCT_QUERIES, ['purchases'], ['dashboard']],
   'transfer.created': [...PRODUCT_QUERIES, ['transfers'], ['dashboard']],
   'inventory.adjusted': [...PRODUCT_QUERIES, ['dashboard']],

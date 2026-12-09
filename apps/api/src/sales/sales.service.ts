@@ -15,6 +15,7 @@ import { EventsService } from '../events/events.service';
 import { MovementType, Prisma } from '@prisma/client';
 import { EmailService } from '../email/email.service';
 import * as fs from 'fs';
+import { randomUUID } from 'crypto';
 
 interface GetSalesFilters {
   startDate?: string;
@@ -79,6 +80,7 @@ export class SalesService {
       quoteId,
       dteType,
       offline,
+      cashShiftId,
     } = createSaleDto;
 
     if (!tenantId) {
@@ -90,6 +92,9 @@ export class SalesService {
         'branchId is required. Ensure your user is assigned to a branch.',
       );
     }
+
+    if (!userId) throw new BadRequestException('No se pudo identificar al cajero.');
+    if (offline && cashShiftId && cashShiftId !== offline.shiftId) throw new ConflictException('El turno de la venta no coincide.');
 
     if (!items || items.length === 0) {
       throw new BadRequestException('Sale must contain at least one item');
@@ -130,8 +135,13 @@ export class SalesService {
     }
 
     const { sale, replayed } = await this.prisma.$transaction(async (prisma) => {
-      // A missing credential means internal sales, including older POS clients.
-      await prisma.$queryRawUnsafe('SELECT "id" FROM "Tenant" WHERE "id"=$1 FOR UPDATE', tenantId);
+      // Concurrent sales share the fiscal configuration lock; config edits wait.
+      await prisma.$queryRawUnsafe('SELECT "id" FROM "Tenant" WHERE "id"=$1 FOR SHARE', tenantId);
+      // Lock only this operator's shift. Other cashiers can sell concurrently.
+      await prisma.$queryRawUnsafe(
+        'SELECT cs."id" FROM "CashShift" cs JOIN "Branch" b ON b."id"=cs."branchId" WHERE cs."openedById"=$1 AND cs."branchId"=$2 AND b."tenantId"=$3 AND cs."status"=\'OPEN\' FOR UPDATE OF cs',
+        userId, branchId, tenantId,
+      );
       const fiscal = await prisma.dteConfig.findUnique({ where: { tenantId }, select: { liorenToken: true } });
       if (offline) {
         const existing = await prisma.sale.findUnique({
@@ -191,7 +201,7 @@ export class SalesService {
 
       // 1.5. Validate Open Shift
       const currentShift = await prisma.cashShift.findFirst({
-        where: { branchId, status: 'OPEN', ...(offline ? { id: offline.shiftId } : {}) },
+        where: { branchId, branch: { tenantId }, openedById: userId, status: 'OPEN', ...((offline?.shiftId || cashShiftId) ? { id: offline?.shiftId || cashShiftId } : {}) },
       });
 
       if (!currentShift) {
@@ -207,8 +217,9 @@ export class SalesService {
 
       const productMap = new Map<string, any>(products.map((p) => [p.id, p]));
 
+      const movementReference = `PENDING-${randomUUID()}`;
       // 2. Validate and Update Stock
-      for (const item of items) {
+      for (const item of [...items].sort((a, b) => a.productId.localeCompare(b.productId))) {
         const inventory = await prisma.inventory.findUnique({
           where: {
             productId_branchId: { productId: item.productId, branchId },
@@ -227,7 +238,7 @@ export class SalesService {
             branchId,
             quantity: -Number(item.quantity), // Negative for sale (OUT)
             type: MovementType.SALE,
-            reference: `Venta`, // We don't have the Sale ID yet, maybe update later or use "Pending"
+            reference: movementReference, // We don't have the Sale ID yet, maybe update later or use "Pending"
             userId,
           },
           prisma,
@@ -331,7 +342,7 @@ export class SalesService {
       // We can update the reference now that we have the Sale ID.
       await prisma.stockMovement.updateMany({
         where: {
-          reference: 'Venta',
+          reference: movementReference,
           productId: { in: items.map((i) => i.productId) },
           branchId,
           createdAt: { gte: new Date(Date.now() - 5000) }, // Safety window to match recent movements
@@ -368,7 +379,7 @@ export class SalesService {
     return sale;
   }
 
-  async completePreSale(id: string, tenantId: string, payments: CreatePaymentDto[]) {
+  async completePreSale(id: string, tenantId: string, payments: CreatePaymentDto[], userId?: string) {
     const sale = await this.prisma.sale.findFirst({
       where: { id, tenantId },
       include: { items: true },
@@ -395,6 +406,13 @@ export class SalesService {
     }
 
     await this.prisma.$transaction(async (prisma) => {
+      if (!userId) throw new BadRequestException('No se pudo identificar al cajero.');
+      await prisma.$queryRawUnsafe('SELECT "id" FROM "Sale" WHERE "id"=$1 FOR UPDATE', id);
+      const latest = await prisma.sale.findFirst({ where: { id, tenantId, status: 'PRE_SALE' } });
+      if (!latest) throw new ConflictException('La preventa ya fue cobrada.');
+      await prisma.$queryRawUnsafe('SELECT "id" FROM "CashShift" WHERE "openedById"=$1 AND "branchId"=$2 AND "status"=\'OPEN\' FOR UPDATE', userId, sale.branchId);
+      const shift = await prisma.cashShift.findFirst({ where: { openedById: userId, branchId: sale.branchId, branch: { tenantId }, status: 'OPEN' } });
+      if (!shift) throw new BadRequestException('Abre tu caja en la sucursal de la preventa antes de cobrar.');
       // 1. Add payments
       await prisma.payment.createMany({
         data: payments.map((p) => ({
@@ -407,7 +425,7 @@ export class SalesService {
       // 2. Update status
       await prisma.sale.update({
         where: { id },
-        data: { status: 'COMPLETED' },
+        data: { status: 'COMPLETED', cashShiftId: shift.id, userId },
       });
 
       // 3. Create Credit if needed

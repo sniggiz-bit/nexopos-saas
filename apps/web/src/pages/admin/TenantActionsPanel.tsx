@@ -30,11 +30,11 @@ export default function TenantActionsPanel({ tenant, onChanged, onDeleted }: { t
     setPending(true);
     try {
       const { data } = await api.post('/auth/impersonate/' + owner.id);
-      localStorage.setItem('__prev_session_token', localStorage.getItem('token') || '');
-      localStorage.setItem('__prev_session_user', localStorage.getItem('user') || '');
-      localStorage.setItem('token', data.access_token);
-      localStorage.setItem('user', JSON.stringify(data.user));
-      localStorage.setItem('impersonating', tenant.name);
+      sessionStorage.setItem('__prev_session_token', sessionStorage.getItem('token') || '');
+      sessionStorage.setItem('__prev_session_user', sessionStorage.getItem('user') || '');
+      sessionStorage.setItem('token', data.access_token);
+      sessionStorage.setItem('user', JSON.stringify(data.user));
+      sessionStorage.setItem('impersonating', tenant.name);
       window.location.href = '/dashboard';
     } catch (error) { toast.error(errorMessage(error, 'No se pudo abrir el panel del cliente.')); setPending(false); }
   };

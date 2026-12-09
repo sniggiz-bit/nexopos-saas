@@ -35,6 +35,7 @@ export interface OfflineSaleDetails {
 }
 
 export interface CreateSaleRequest {
+    cashShiftId?: string;
     offline?: OfflineSaleDetails;
     tenantId: string;
     branchId: string;

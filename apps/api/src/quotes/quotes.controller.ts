@@ -7,6 +7,7 @@ import {
   Param,
   Delete,
   Query,
+  Request,
   Res,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -57,8 +58,8 @@ export class QuotesController {
   }
 
   @Post(':id/convert')
-  convert(@Param('id') id: string) {
-    return this.quotesService.convertToSale(id);
+  convert(@Param('id') id: string, @Request() req: any) {
+    return this.quotesService.convertToSale(id, req.user);
   }
 
   @Post(':id/send-email')

@@ -8,7 +8,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useOpenShift } from '@/hooks/useShifts';
+import { openShift, currentShiftKey } from '@/api/shifts';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -41,9 +41,8 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
     const [verifyError, setVerifyError] = useState('');
     const [isVerifying, setIsVerifying] = useState(false);
 
-    const { mutate: openShift, isPending } = useOpenShift();
     const { toast } = useToast();
-    const { user } = useAuth();
+    const { user, login } = useAuth();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
 
@@ -98,41 +97,28 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
                 return;
             }
 
-            openShift(
+            const cashierToken = loginResp.data.access_token;
+            if (!cashierToken || authedUser.tenantId !== tenantId || authedUser.id !== selectedUser.id) {
+                setVerifyError('La identidad verificada no coincide con la empresa o el cajero seleccionado.');
+                return;
+            }
+            const newShift = await openShift(
                 { branchId, userId: authedUser.id, tenantId, initialAmount: amount },
-                {
-                    onSuccess: (newShift) => {
-                        // Update the key the PosPage watches (admin may have branchId = null → '')
-                        queryClient.setQueryData(['current-shift', user?.branchId ?? ''], newShift);
-                        toast({
-                            variant: 'success',
-                            title: '¡Caja Iniciada!',
-                            description: `Turno abierto por ${authedUser.name || authedUser.email} con $${amount.toLocaleString('es-CL')} de base`,
-                        });
-                        setPassword('');
-                        setSelectedUserId('');
-                        setVerifyError('');
-                    },
-                    onError: async (error: any) => {
-                        const message = error.response?.data?.message || '';
-                        if (message.includes('already an open shift')) {
-                            // Fetch the existing shift and sync both query keys
-                            try {
-                                const { data: existingShift } = await apiClient.get(`/shifts/current/${branchId}`);
-                                if (existingShift) {
-                                    queryClient.setQueryData(['current-shift', branchId], existingShift);
-                                    queryClient.setQueryData(['current-shift', user?.branchId ?? ''], existingShift);
-                                    toast({ title: 'Turno Ya Abierto', description: 'Sincronizado correctamente.' });
-                                }
-                            } catch {
-                                queryClient.refetchQueries({ queryKey: ['current-shift'] });
-                            }
-                        } else {
-                            toast({ variant: 'destructive', title: 'Error al Abrir Caja', description: message || 'No se pudo abrir la caja. Intenta nuevamente.' });
-                        }
-                    },
-                }
+                cashierToken,
             );
+            // Cancel old requests before changing identity and discard their cached data.
+            await queryClient.cancelQueries();
+            queryClient.clear();
+            login(cashierToken, authedUser);
+            queryClient.setQueryData(currentShiftKey(branchId, authedUser.id, tenantId), newShift);
+            toast({
+                variant: 'success',
+                title: 'Caja iniciada',
+                description: `Turno activo para ${authedUser.name || authedUser.email}`,
+            });
+            setPassword('');
+            setSelectedUserId('');
+            setVerifyError('');
         } catch (e: any) {
             if (e.response?.status === 401) {
                 setVerifyError('Contraseña incorrecta. Inténtalo de nuevo.');
@@ -144,7 +130,7 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
         }
     };
 
-    const isLoading = isPending || isVerifying;
+    const isLoading = isVerifying;
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => { if (!open) navigate('/dashboard'); }}>
@@ -180,7 +166,7 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
                                 className="w-full h-11 pl-4 pr-10 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:border-indigo-500 dark:focus:border-indigo-400 transition-all appearance-none disabled:opacity-50"
                             >
                                 <option value="">{isLoadingUsers ? 'Cargando usuarios...' : '-- Seleccionar usuario --'}</option>
-                                {tenantUsers.map(u => (
+                                {tenantUsers.filter(u => user?.role !== 'CASHIER' || u.id === user.id).map(u => (
                                     <option key={u.id} value={u.id}>
                                         {u.name || u.email}{u.branch?.name ? ` · ${u.branch.name}` : ''}
                                     </option>

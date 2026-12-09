@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useCallback, useMemo, useEf
 import { Product } from '@/api/products';
 import { resolveUnitPrice, PriceTier } from '@nexopos/shared';
 import { useSocket } from '@/hooks/useSocket';
+import { useAuth } from '@/context/AuthContext';
 
 export type DiscountType = 'PERCENTAGE' | 'FIXED';
 
@@ -44,6 +45,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const [quoteId, setQuoteId] = useState<string | null>(null);
     const [customerId, setCustomerId] = useState<string | null>(null);
     const socket = useSocket();
+    const { user } = useAuth();
+    useEffect(() => {
+        setItems([]); setQuoteId(null); setCustomerId(null);
+    }, [user?.id, user?.tenantId]);
 
     useEffect(() => {
         if (!socket) return;

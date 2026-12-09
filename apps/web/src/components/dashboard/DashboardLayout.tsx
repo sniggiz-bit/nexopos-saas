@@ -73,20 +73,20 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     const location         = useLocation();
     const { user, logout } = useAuth();
     const { theme, toggleTheme } = useTheme();
-    const isImpersonating  = !!localStorage.getItem('impersonating');
+    const isImpersonating  = !!sessionStorage.getItem('impersonating');
     const [searchQuery, setSearchQuery]   = useState('');
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
     const handleExitImpersonation = () => {
-        const previousToken = localStorage.getItem('__prev_session_token');
-        const previousUser = localStorage.getItem('__prev_session_user');
+        const previousToken = sessionStorage.getItem('__prev_session_token');
+        const previousUser = sessionStorage.getItem('__prev_session_user');
         const tenantId = user?.tenantId;
-        for (const key of ['impersonating', '__prev_session_token', '__prev_session_user']) localStorage.removeItem(key);
+        for (const key of ['impersonating', '__prev_session_token', '__prev_session_user']) sessionStorage.removeItem(key);
         if (previousToken && previousUser) {
-            localStorage.setItem('token', previousToken); localStorage.setItem('user', previousUser);
+            sessionStorage.setItem('token', previousToken); sessionStorage.setItem('user', previousUser);
             window.location.href = tenantId ? '/admin/tenants/' + tenantId : '/admin/tenants';
         } else {
-            localStorage.removeItem('token'); localStorage.removeItem('user');
+            sessionStorage.removeItem('token'); sessionStorage.removeItem('user');
             window.location.href = '/login';
         }
     };

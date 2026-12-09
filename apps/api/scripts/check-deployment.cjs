@@ -12,7 +12,7 @@ if(a[0]==='compose'){
  process.exit(0);
 }
 if(a[0]==='exec'){
- if(a.includes('nexopos_postgres')){console.log('PRIVATE_TEST_DATABASE_DUMP');process.exit(0)}
+ if(a.includes('nexopos_postgres')){console.log(a.includes('-i') ? '0' : 'PRIVATE_TEST_DATABASE_DUMP');process.exit(0)}
  const env={...process.env};for(let i=0;i<a.length;i++)if(a[i]==='-e'&&a[i+1].includes('=')){const p=a[i+1].indexOf('=');env[a[i+1].slice(0,p)]=a[i+1].slice(p+1)}
  if(a.includes('-i')){const p=a.indexOf('node');const r=cp.spawnSync(process.execPath,a.slice(p+1),{env,stdio:'inherit'});process.exit(r.status || 0)}
  if(a.includes('nexopos_web')&&process.env.NEXOPOS_CASE==='web-failure')process.exit(1);

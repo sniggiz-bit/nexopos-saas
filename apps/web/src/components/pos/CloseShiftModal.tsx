@@ -17,7 +17,7 @@ import {
     DollarSign, Receipt, ChevronDown, ChevronUp, Clock,
     User, Banknote, CreditCard, ArrowLeftRight, TrendingUp, ShoppingBag,
 } from 'lucide-react';
-import { Shift } from '@/api/shifts';
+import { Shift, currentShiftKey } from '@/api/shifts';
 import { formatDistanceToNow, format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { usePrintSettings } from '@/hooks/usePrintSettings';
@@ -97,7 +97,7 @@ export function CloseShiftModal({ isOpen, onClose, shiftId, currentShift }: Clos
                 onSuccess: (data) => {
                     setClosedShift(data);
                     // Null the cache immediately so the modal stays mounted (no currentShift = no unmount race)
-                    queryClient.setQueryData(['current-shift', user?.branchId ?? ''], null);
+                    queryClient.setQueryData(currentShiftKey(user?.branchId ?? '', user?.id, user?.tenantId), null);
                     toast({ variant: 'success', title: '¡Caja Cerrada!', description: 'El turno ha finalizado correctamente.' });
                 },
                 onError: (error: any) => {
@@ -117,7 +117,7 @@ export function CloseShiftModal({ isOpen, onClose, shiftId, currentShift }: Clos
         setCounts(Object.fromEntries(DENOMINATIONS.map(d => [d.value, ''])));
         setShowCalculator(false);
         // Force currentShift to null immediately so OpenShiftModal appears without waiting for refetch
-        queryClient.setQueryData(['current-shift', user?.branchId ?? ''], null);
+        if (closedShift) queryClient.setQueryData(currentShiftKey(user?.branchId ?? '', user?.id, user?.tenantId), null);
         onClose();
     };
 
@@ -365,6 +365,7 @@ export function CloseShiftModal({ isOpen, onClose, shiftId, currentShift }: Clos
                                 <span className="text-slate-400">+</span>
                                 <span className="font-semibold text-emerald-600">{formatPrice(summary.paymentMethods.EFECTIVO)}</span>
                                 <span className="text-slate-400">efectivo</span>
+                                {!!summary.creditCollections && <><span>+</span><span>{formatPrice(summary.creditCollections)} abonos</span></>}
                                 <span className="text-slate-400">=</span>
                                 <span className="font-black text-indigo-700 dark:text-indigo-300 text-sm">{formatPrice(summary.expectedAmount)}</span>
                             </div>

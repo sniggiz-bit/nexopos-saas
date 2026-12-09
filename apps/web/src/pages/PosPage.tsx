@@ -144,7 +144,9 @@ export function PosPage() {
             toast({ variant: 'destructive', title: 'Error de configuración', description: 'No se pudo determinar la sucursal.' });
             throw new Error('Missing branch configuration');
         }
+        if (!currentShift?.id) throw new Error('Abre tu caja antes de cobrar.');
         const saleData: CreateSaleRequest = {
+            cashShiftId: currentShift.id,
             tenantId: user.tenantId,
             branchId: user.branchId,
             items: cartItems.map((item) => {

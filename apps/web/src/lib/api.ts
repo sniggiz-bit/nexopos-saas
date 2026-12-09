@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { clearSession, isCurrentSessionError } from './session-errors';
 
 /**
  * API Base URL - Configured from environment variables
@@ -25,8 +26,8 @@ export const api = axios.create({
  */
 api.interceptors.request.use(
     (config) => {
-        const token = localStorage.getItem('token');
-        if (token) {
+        const token = sessionStorage.getItem('token');
+        if (token && !config.headers.Authorization) {
             config.headers.Authorization = `Bearer ${token}`;
         }
         // Let axios set Content-Type automatically for FormData (includes boundary).
@@ -55,8 +56,9 @@ api.interceptors.response.use(
 
             switch (status) {
                 case 401:
+                    if (!isCurrentSessionError(error)) break;
                     console.error('Unauthorized - Redirecting to login');
-                    localStorage.removeItem('token');
+                    clearSession();
                     window.location.href = '/login';
                     break;
                 case 402:
@@ -70,7 +72,7 @@ api.interceptors.response.use(
                     const isSuspended = message.toLowerCase().includes('suspendida') || message.toLowerCase().includes('suspended');
                     if (isSuspended) {
                         console.error('Account suspended - Redirecting to login');
-                        localStorage.removeItem('token');
+                        clearSession();
                         if (!window.location.pathname.includes('/login')) {
                             window.location.href = '/login?suspended=true';
                         }

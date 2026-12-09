@@ -17,7 +17,7 @@ const Select = ({ children, value, onValueChange }: any) => {
 const SelectTrigger = React.forwardRef<
     HTMLButtonElement,
     React.ButtonHTMLAttributes<HTMLButtonElement>
->(({ className, children, ...props }, ref) => null)
+>((_props, _ref) => null)
 SelectTrigger.displayName = "SelectTrigger"
 
 

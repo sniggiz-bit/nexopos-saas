@@ -9,7 +9,8 @@ function newJobId(): string {
 interface LocalConfig { token: string; printer: string }
 export interface InstalledPrinter { name: string; port: string; offline: boolean; default?: boolean }
 export class LocalPrintError extends Error {
-    constructor(message: string, readonly status?: number) { super(message); }
+    readonly status?: number;
+    constructor(message: string, status?: number) { super(message); this.status = status; }
 }
 export class LocalPrinter {
     private config: LocalConfig | null = null;

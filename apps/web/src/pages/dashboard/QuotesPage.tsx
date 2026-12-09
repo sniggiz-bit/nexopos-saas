@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DashboardLayout } from '../../components/dashboard/DashboardLayout';
 import { useQuotes } from '../../hooks/useQuotesQuery';
-import { useConvertQuote, useDeleteQuote } from '../../hooks/useQuotes';
+import { useDeleteQuote } from '../../hooks/useQuotes';
 import { Eye, Plus, ShoppingCart, FileText, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';

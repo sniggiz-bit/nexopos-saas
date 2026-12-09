@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 const dist = path.resolve(process.argv[2] || path.join(__dirname, 'dist'));
 const user = { id: 'operator', name: 'Caja de prueba', tenantId: 'offline-test', branchId: 'branch', role: 'TENANT_ADMIN' };
 const product = { id: 'a', name: 'Avena de prueba', sku: 'AVENA', barcode: '1234', unitType: 'UNIT', price: 800, minStock: 1, stock: 10, isActive: true, tenantId: user.tenantId };
-const shift = { id: 'test-shift', status: 'OPEN', branchId: user.branchId, startTime: new Date().toISOString(), initialAmount: 0 };
+const shift = { id: 'test-shift', openedById: user.id, status: 'OPEN', branchId: user.branchId, startTime: new Date().toISOString(), initialAmount: 0 };
 const requests = [];
 const committed = new Map();
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
@@ -58,8 +58,8 @@ async function handle(req, res) {
         browser = await chromium.launch(process.env.NEXOPOS_TEST_BROWSER ? { channel: process.env.NEXOPOS_TEST_BROWSER } : {});
         const context = await browser.newContext({ serviceWorkers: 'allow' });
         await context.addInitScript(data => {
-            localStorage.setItem('token', 'isolated-test-token');
-            localStorage.setItem('user', JSON.stringify(data));
+            sessionStorage.setItem('token', 'isolated-test-token');
+            sessionStorage.setItem('user', JSON.stringify(data));
         }, user);
         const page = await context.newPage();
         page.on('pageerror', error => console.error('Browser error:', error.message));

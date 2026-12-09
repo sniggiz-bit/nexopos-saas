@@ -92,7 +92,9 @@ export function readPosStorage(scope: string) {
 }
 
 export function snapshotUsable(snapshot: PosSnapshot | undefined) {
-    return Boolean(snapshot && snapshot.shift.status === 'OPEN' &&
+    let identity: string[];
+    try { identity = JSON.parse(snapshot?.scope ?? 'null'); } catch { return false; }
+    return Boolean(snapshot && Array.isArray(identity) && snapshot.shift.openedById === identity[2] && snapshot.shift.branchId === identity[1] && snapshot.shift.status === 'OPEN' &&
         Date.now() >= snapshot.savedAt - 5 * 60_000 && Date.now() - snapshot.savedAt < MAX_CATALOG_AGE);
 }
 

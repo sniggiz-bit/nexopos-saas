@@ -17,6 +17,7 @@ export interface QuoteItem {
 
 export interface Quote {
     id: string;
+    number?: string;
     total: number;
     status: 'DRAFT' | 'SENT' | 'ACCEPTED' | 'REJECTED';
     createdAt: string;

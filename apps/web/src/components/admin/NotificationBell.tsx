@@ -26,7 +26,7 @@ export function NotificationBell() {
     fetchHistory();
     fetchUnreadCount();
 
-    const token = localStorage.getItem('token');
+    const token = sessionStorage.getItem('token');
     socketRef.current = io(eventsUrl(), {
       auth: { token, tenantId: 'superadmin' }
     });

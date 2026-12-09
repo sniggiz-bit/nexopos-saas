@@ -1,0 +1,57 @@
+name: Validate Windows printer installer
+on:
+  pull_request:
+    paths:
+      - 'apps/print-agent/**'
+      - '.github/workflows/print-installer.yml'
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare installer compiler
+        shell: pwsh
+        run: |
+          choco install nsis --yes --no-progress
+          "MAKENSIS=C:\Program Files (x86)\NSIS\makensis.exe" >> $env:GITHUB_ENV
+      - name: Build complete installer
+        run: node apps/print-agent/build-installer.cjs
+      - name: Check package and private runtime
+        run: node --test apps/print-agent/test.cjs apps/print-agent/worker.test.cjs apps/print-agent/installer.test.cjs
+      - name: Install and update without system Node on PATH
+        shell: pwsh
+        run: |
+          Start-Service Spooler
+          $installer = (Resolve-Path apps/web/public/downloads/nexopos-print-installer.exe).Path
+          $installed = Join-Path $env:LOCALAPPDATA 'NexoPOS\Print'
+          try {
+            foreach ($pass in 1..2) {
+              $start = [Diagnostics.ProcessStartInfo]::new($installer, '/S')
+              $start.UseShellExecute = $false
+              $start.CreateNoWindow = $true
+              $start.Environment['PATH'] = "$env:WINDIR\System32;$env:WINDIR;$env:WINDIR\System32\WindowsPowerShell\v1.0"
+              $process = [Diagnostics.Process]::Start($start)
+              if (-not $process.WaitForExit(120000)) { $process.Kill(); throw 'Installer timed out' }
+              if ($process.ExitCode -ne 0) { throw 'Installer failed' }
+              $config = Get-Content (Join-Path $installed config.json) -Raw | ConvertFrom-Json
+              if ($pass -eq 1) { $firstToken = $config.token }
+              elseif ($config.token -cne $firstToken) { throw 'Update lost pairing' }
+              $health = Invoke-RestMethod 'https://localhost:18443/printers' -Headers @{ Authorization = "Bearer $($config.token)" }
+              if ($health.ok -ne $true) { throw 'Connector not ready' }
+            }
+          } finally {
+            $uninstall = Join-Path $installed 'uninstall-windows.ps1'
+            if (Test-Path $uninstall) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $uninstall }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexopos-print-installer-windows
+          path: apps/web/public/downloads/nexopos-print-installer.exe
