@@ -29,6 +29,10 @@ global.fetch = async (url, options) => {
   assert.equal(client.getSnapshot().status, 'connected');
   assert.equal(client.getSnapshot().printer, printer.name);
   assert.equal(requests.filter(r => r.options.method === 'POST').length, 0, 'Discovery never prints');
+  const paired = new LocalPrinter(); const beforePairing = requests.length;
+  await paired.pair({ token, printer: printer.name });
+  assert.equal(requests.length, beforePairing, 'A pairing navigation must wait for permission instead of prompting in the background');
+  assert.equal(paired.getSnapshot().printer, printer.name);
   global.fetch = async url => new Response(JSON.stringify(url.endsWith('/bootstrap') ? { ok: true, token, printers: available } : {}), { status: url.endsWith('/bootstrap') ? 200 : 401 });
   await client.connect();
   assert.equal(client.getSnapshot().status, 'connected', 'Stale pairing recovers without a sale or print replay');

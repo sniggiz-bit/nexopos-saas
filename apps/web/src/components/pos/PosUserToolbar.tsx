@@ -37,7 +37,7 @@ export function PosUserToolbar({ currentShift, branchName }: PosUserToolbarProps
     const navigate    = useNavigate();
     const [now, setNow]               = useState(new Date());
     const [isOnline, setIsOnline]     = useState(navigator.onLine);
-    const [showPrintSettings, setShowPrintSettings] = useState(false);
+    const [showPrintSettings, setShowPrintSettings] = useState(() => window.location.hash.startsWith('#nexopos-printer='));
     const { isConnected: isWebSerialConnected } = useDirectPrinter();
     const { useWebSerial, defaultFormat } = usePrintSettings();
     const directMode = useWebSerial && defaultFormat !== 'A4';

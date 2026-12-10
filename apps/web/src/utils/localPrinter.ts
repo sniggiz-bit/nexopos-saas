@@ -131,7 +131,10 @@ export class LocalPrinter {
     }
     pair = async (config: LocalConfig) => {
         if (!/^[a-f0-9]{64}$/.test(config.token) || typeof config.printer !== 'string' || !config.printer || config.printer.length > 256) throw new LocalPrintError('Vinculación local no válida.');
-        this.config = config; this.save(); return this.connect();
+        this.config = config; this.save();
+        this.update({ printer: config.printer, status: 'disconnected', error: null });
+        // Returning from the connector is a navigation, not a permission-granting click.
+        if (await this.loopbackPermission() === 'granted') await this.connect(true);
     };
     connect = async (automatic = false) => {
         if (automatic && await this.loopbackPermission() !== 'granted') return;
