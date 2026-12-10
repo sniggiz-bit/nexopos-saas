@@ -52,7 +52,7 @@ jobs:
           docker run --rm -v "$PWD/apps/api/scripts:/app/apps/api/scripts:ro" -v "$PWD/apps/web/src:/app/apps/web/src:ro" nexopos-api-tests node scripts/check-admin-notifications.cjs
           docker run --rm -v "$PWD/apps/api/scripts:/app/apps/api/scripts:ro" nexopos-api-tests npm test -- --runInBand --runTestsByPath src/email/email.service.spec.ts src/email/welcome-emails.service.spec.ts src/auth/auth.service.spec.ts src/tenants/tenants.service.spec.ts src/admin/create-client.controller.spec.ts src/common/registration-rut.service.spec.ts src/common/registration-rut.controller.spec.ts src/users/users.service.spec.ts src/auth/resource-limit.guard.spec.ts src/dte/lioren-integrity.spec.ts src/dte/boleta-pdf.spec.ts src/support/support-assistant.spec.ts src/products/products.service.spec.ts src/shifts/multicashier.spec.ts
       - name: Check cashier session isolation
-        run: docker run --rm -w /app -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/apps/web/src:/app/apps/web/src:ro" nexopos-api-tests node scripts/test-pos-session.cjs
+        run: docker run --rm -w /app -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/apps/web/src:/app/apps/web/src:ro" nexopos-api-tests node scripts/test-pos-session.cjs && docker run --rm -w /app -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/apps/web/src:/app/apps/web/src:ro" nexopos-api-tests node scripts/test-print-connection.cjs
       - name: Check direct thermal printing widths and serial failures
         run: docker run --rm -v "$PWD/apps/api/scripts:/app/apps/api/scripts:ro" -v "$PWD/apps/web/src:/app/apps/web/src:ro" nexopos-api-tests node scripts/check-direct-print.cjs
       - name: Verify NexoPOS boleta and original PDF417 at printer resolution
@@ -117,6 +117,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/offline-pos-web"
           docker cp release-web:/usr/share/nginx/html/. "$RUNNER_TEMP/offline-pos-web"
           docker run --rm -e PLAYWRIGHT_BROWSERS_PATH=/ms-playwright -v "$PWD/apps/web/check-offline-pos.cjs:/tmp/offline-pos-ui.cjs:ro" -v "$RUNNER_TEMP/offline-pos-web:/offline-pos-web:ro" mcr.microsoft.com/playwright:v1.56.1-noble sh -c 'npm install --prefix /tmp/ui-check playwright@1.56.1 --no-audit --no-fund && NODE_PATH=/tmp/ui-check/node_modules node /tmp/offline-pos-ui.cjs /offline-pos-web'
+      - name: Check POS session recovery and universal printing
+        run: |
+          docker run --rm -e PLAYWRIGHT_BROWSERS_PATH=/ms-playwright -v "$PWD/scripts/verify-pos-resume.cjs:/tmp/verify-pos-resume.cjs:ro" -v "$RUNNER_TEMP/offline-pos-web:/pos-web:ro" -v "$RUNNER_TEMP/client-check-results:/checks-results" mcr.microsoft.com/playwright:v1.56.1-noble sh -c 'npm install --prefix /tmp/ui-check playwright@1.56.1 --no-audit --no-fund && NODE_PATH=/tmp/ui-check/node_modules NEXOPOS_TEST_BROWSER=chromium NEXOPOS_WEB_DIST=/pos-web NEXOPOS_TEST_OUTPUT=/checks-results node /tmp/verify-pos-resume.cjs'
       - name: Release startup diagnostics
         if: failure()
         run: docker logs release-api 2>&1 || true

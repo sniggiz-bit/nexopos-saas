@@ -1,4 +1,5 @@
 import type { AxiosError } from 'axios';
+import { forgetSession } from './session-storage';
 
 // Ignore credential checks and responses belonging to an older session.
 export function isCurrentSessionError(error: AxiosError): boolean {
@@ -14,7 +15,5 @@ export function isCurrentSessionError(error: AxiosError): boolean {
 }
 
 export function clearSession() {
-    for (const key of ['token', 'user', 'impersonating', '__prev_session_token', '__prev_session_user']) {
-        sessionStorage.removeItem(key);
-    }
+    forgetSession();
 }

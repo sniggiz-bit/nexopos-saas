@@ -31,7 +31,8 @@ export interface CloseShiftRequest {
 
 export const getShift = async (branchId: string, timeout?: number): Promise<Shift | null> => {
     const response = await api.get(`/shifts/current/${branchId}`, { timeout });
-    return response.data;
+    // Nest may serialize a missing shift as an empty response rather than JSON null.
+    return response.data === '' || response.data == null ? null : response.data;
 };
 
 export const openShift = async (data: OpenShiftRequest, token?: string): Promise<Shift> => {

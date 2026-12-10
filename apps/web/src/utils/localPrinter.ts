@@ -1,5 +1,5 @@
 import type { WebSerialState } from './serialPrinter';
-const base = 'https://localhost:18443';
+const base = 'https://127.0.0.1:18443';
 const key = 'nexopos_local_printer';
 function newJobId(): string {
     const bytes = crypto.getRandomValues(new Uint8Array(16)); bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
@@ -22,7 +22,7 @@ export class LocalPrinter {
     private autoPairingPending = false;
     private reconnectPaused = false;
     private listeners = new Set<() => void>();
-    private state: WebSerialState & { printers: InstalledPrinter[]; printer: string } = { status: 'disconnected', error: null, isPrinting: false, printers: [], printer: '' };
+    private state: WebSerialState & { printers: InstalledPrinter[]; printer: string; connectorReady: boolean } = { status: 'disconnected', error: null, isPrinting: false, printers: [], printer: '', connectorReady: false };
     constructor() { try { this.config = JSON.parse(localStorage.getItem(key) || 'null'); } catch { /* The user can pair again. */ } }
     getSnapshot = () => this.state;
     subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
@@ -57,18 +57,28 @@ export class LocalPrinter {
             this.scheduleAutoReconnect(this.state.status === 'connected' ? 30000 : 5000);
         }, delay);
     }
+    private async loopbackPermission(): Promise<PermissionState | null> {
+        try {
+            if (typeof navigator === 'undefined' || !navigator.permissions) return null;
+            return (await navigator.permissions.query({ name: 'loopback-network' as PermissionName })).state;
+        } catch { return null; /* Unsupported browsers connect from the explicit Detect button. */ }
+    }
     private async bootstrap() {
-        const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 30000);
+        const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 8000);
         try {
             const response = await fetch(base + '/bootstrap', { credentials: 'omit', cache: 'no-store', redirect: 'error', signal: controller.signal });
             const result = await response.json();
+            this.update({ connectorReady: true });
+            if (response.status === 503) throw new LocalPrintError('El conector está activo, pero Windows no pudo consultar sus impresoras. Revisa la cola de impresión de Windows.');
             if (!response.ok || result.ok !== true || typeof result.token !== 'string' || !/^[a-f0-9]{64}$/.test(result.token) || !Array.isArray(result.printers) || !result.printers.every((p: InstalledPrinter) => typeof p.name === 'string' && typeof p.offline === 'boolean' && (p.default === undefined || typeof p.default === 'boolean'))) {
                 throw new LocalPrintError('El conector local no informó una configuración válida.');
             }
             return { token: result.token, printers: result.printers as InstalledPrinter[] };
         } catch (error) {
             if (error instanceof LocalPrintError) throw error;
-            throw new LocalPrintError('No se pudo detectar el conector local. Comprueba que esté instalado y activo en este equipo.');
+            this.update({ connectorReady: false });
+            if (await this.loopbackPermission() === 'denied') throw new LocalPrintError('El navegador bloqueó el acceso a este equipo. Permite el acceso local en los permisos del sitio y pulsa Detectar nuevamente, o utiliza Sistema.');
+            throw new LocalPrintError('No se pudo acceder al conector de este equipo. Abre el conector local, permite el acceso a la red local si el navegador lo solicita y pulsa Detectar nuevamente. También puedes imprimir en modo Sistema.');
         } finally { clearTimeout(timer); }
     }
     private discover = (preferredPrinter = '') => {
@@ -80,10 +90,11 @@ export class LocalPrinter {
                 const printer = result.printers.find(p => p.name === preferredPrinter && !p.offline)
                     || result.printers.find(p => p.default && !p.offline)
                     || result.printers.find(p => !p.offline);
-                if (!printer) throw new LocalPrintError('No se encontró una impresora disponible en este equipo.');
-                this.config = { token: result.token, printer: printer.name }; this.save();
+                this.config = { token: result.token, printer: printer?.name || '' }; this.save();
+                this.update({ connectorReady: true, printers: result.printers });
+                if (!printer) throw new LocalPrintError(result.printers.length ? 'El conector funciona, pero Windows informa que las impresoras están sin conexión. Enciende y conecta la impresora, revisa su estado en Windows y pulsa Detectar nuevamente.' : 'Conector detectado. No hay impresoras disponibles: instala o conecta tu impresora en Windows y vuelve a Detectar.');
                 this.autoPairingPending = true;
-                this.update({ printers: result.printers, printer: printer.name, status: 'connected', error: null });
+                this.update({ connectorReady: true, printers: result.printers, printer: printer.name, status: 'connected', error: null });
                 return true;
             } catch (error) {
                 this.update({ status: 'error', error: error instanceof Error ? error.message : 'No se pudo detectar una impresora local.' });
@@ -98,19 +109,20 @@ export class LocalPrinter {
         this.startupAttempted = true;
         this.startupPromise = (async () => {
             if (!this.config?.token) return this.discover();
-            await this.connect();
+            await this.connect(true);
             return false;
         })().finally(() => { this.startupPromise = null; });
         return this.startupPromise;
     };
     private async request(path: string, body?: unknown) {
         if (!this.config?.token) throw new LocalPrintError('Abre el conector local para vincular este navegador con la impresora.');
-        const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 35000);
+        const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), body ? 35000 : 8000);
         try {
             const response = await fetch(base + path, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + this.config.token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: controller.signal, credentials: 'omit', cache: 'no-store', redirect: 'error' });
             const result = await response.json();
+            this.update({ connectorReady: true });
             if (response.status === 401) throw new LocalPrintError('La vinculación local expiró.', response.status);
-            if (!response.ok || result.ok !== true) throw new LocalPrintError(body ? 'No se confirmó el envío a Windows. Revisa el papel antes de reimprimir.' : 'No se pudo conectar. Abre el conector local y vuelve a vincular este navegador.');
+            if (!response.ok || result.ok !== true) throw new LocalPrintError(body ? 'No se confirmó el envío a Windows. Revisa el papel antes de reimprimir.' : 'El conector responde, pero no pudo consultar la impresora. Revisa su estado en Windows.', response.status);
             return result;
         } catch (error) {
             if (error instanceof LocalPrintError) throw error;
@@ -119,20 +131,25 @@ export class LocalPrinter {
     }
     pair = async (config: LocalConfig) => {
         if (!/^[a-f0-9]{64}$/.test(config.token) || typeof config.printer !== 'string' || !config.printer || config.printer.length > 256) throw new LocalPrintError('Vinculación local no válida.');
-        this.config = config; this.save(); return this.connect();
+        this.config = config; this.save();
+        this.update({ printer: config.printer, status: 'disconnected', error: null });
+        // Returning from the connector is a navigation, not a permission-granting click.
+        if (await this.loopbackPermission() === 'granted') await this.connect(true);
     };
     connect = async (automatic = false) => {
+        if (automatic && await this.loopbackPermission() !== 'granted') return;
         if (this.state.isPrinting || this.state.status === 'connecting') return;
         this.reconnectPaused = false;
-        if (!this.config?.token) { await this.discover(); return; }
+        if (!this.config?.token || !this.config.printer) { await this.discover(); return; }
         const preferredPrinter = this.config.printer;
         if (!automatic || this.state.status !== 'connected') this.update({ status: 'connecting', error: null });
         try {
             const result = await this.request('/printers');
             if (!Array.isArray(result.printers) || !result.printers.every((p: InstalledPrinter) => typeof p.name === 'string' && typeof p.offline === 'boolean' && (p.default === undefined || typeof p.default === 'boolean'))) throw new LocalPrintError('El conector no informó las impresoras.');
             const printer = result.printers.find((p: InstalledPrinter) => p.name === this.config?.printer);
-            this.update({ printers: result.printers, printer: printer?.name || '', status: printer && !printer.offline ? 'connected' : 'error', error: !printer ? 'Selecciona una impresora instalada en este equipo.' : printer.offline ? 'La impresora está sin conexión en Windows.' : null });
+            this.update({ connectorReady: true, printers: result.printers, printer: printer?.name || '', status: printer && !printer.offline ? 'connected' : 'error', error: !printer ? 'Selecciona una impresora instalada en este equipo.' : printer.offline ? 'La impresora está sin conexión en Windows.' : null });
         } catch (error) {
+            if (!(error instanceof LocalPrintError) || !error.status) this.update({ connectorReady: false });
             if (error instanceof LocalPrintError && error.status === 401) {
                 this.config = null; this.save();
                 await this.discover(preferredPrinter);
@@ -159,4 +176,5 @@ export class LocalPrinter {
     };
 }
 export const localPrinter = new LocalPrinter();
-export const localPrinterSetupUrl = base + '/';
+const site = typeof window !== 'undefined' && ['https://nexopos.cl', 'https://www.nexopos.cl'].includes(window.location.origin) ? window.location.origin : 'https://nexopos.cl';
+export const localPrinterSetupUrl = 'https://localhost:18443/' + (site === 'https://www.nexopos.cl' ? '?site=' + encodeURIComponent(site) : '');

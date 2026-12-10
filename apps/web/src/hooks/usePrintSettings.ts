@@ -13,7 +13,7 @@ function readSettings(raw: string): PrintSettings {
     const format: PrintFormat = ['80mm', '58mm', 'A4'].includes(saved.defaultFormat) ? saved.defaultFormat : '80mm';
     return {
         autoPrint: saved.autoPrint === true || (saved.useWebSerial === true && format !== 'A4'), useWebSerial: saved.useWebSerial === true,
-        defaultFormat: format, directConnection: saved.directConnection === 'local' ? 'local' : saved.directConnection === 'serial' ? 'serial' : typeof navigator !== 'undefined' && navigator.serial ? 'serial' : 'local',
+        defaultFormat: format, directConnection: saved.directConnection === 'local' ? 'local' : saved.directConnection === 'serial' ? 'serial' : 'local',
         serialBaudRate: [9600, 19200, 38400, 57600, 115200].includes(saved.serialBaudRate) ? saved.serialBaudRate : 9600,
         columns80: saved.columns80 === 42 ? 42 : 48, cutPaper: saved.cutPaper !== false,
     };
