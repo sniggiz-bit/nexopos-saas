@@ -34,12 +34,15 @@ const server = http.createServer((req, res) => {
     await context.route('**/api/**', route => {
       const req = route.request(); const endpoint = new URL(req.url()).pathname; let body = [];
       if (endpoint.includes('/events/')) return route.abort();
+      // Unavailable dashboard widgets must not end the authenticated cashier session.
+      if (endpoint.startsWith('/api/dashboard/') || endpoint === '/api/dte-config/stats') return route.abort();
       if (endpoint === '/api/auth/login') { loginRequests++; throw Error('Current cashier should not need to log in again'); }
       if (endpoint === '/api/auth/me') body = { user };
       else if (endpoint === '/api/products') body = { data: [], total: 0, totalPages: 1 };
       else if (endpoint === '/api/branches') body = [{ id: user.branchId, name: 'Sucursal persistente' }];
       else if (endpoint.startsWith('/api/shifts/current/')) body = hasShift ? shift : null;
       else if (endpoint === '/api/shifts/open' && req.method() === 'POST') { assert.equal(req.headers().authorization, 'Bearer resume-token'); hasShift = true; body = shift; }
+      else if (endpoint === '/api/shifts/overview') body = { active: hasShift, openCashiers: hasShift ? 1 : 0, initialAmount: 0, paymentMethods: { EFECTIVO: 0, DEBITO: 0, CREDITO: 0, TRANSFERENCIA: 0 } };
       else if (endpoint === '/api/dte-config/sales-mode') body = { mode: 'internal' };
       else if (endpoint.startsWith('/api/tenants/')) body = { id: user.tenantId, name: 'Empresa persistente', settings: {} };
       if (endpoint === '/api/sales' && req.method() === 'POST') sales++;
