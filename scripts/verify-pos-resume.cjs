@@ -27,7 +27,9 @@ const server = http.createServer((req, res) => {
     await context.route('https://127.0.0.1:18443/**', route => {
       localRequests++;
       if (localBlocked) return route.abort();
-      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, token: 'b'.repeat(64), printers: [{ name: 'Impresora sin filtro de marca', port: 'USB001', offline: false, default: true }] }) });
+      const headers = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Private-Network': 'true', 'Content-Type': 'application/json' };
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      return route.fulfill({ headers, body: JSON.stringify({ ok: true, token: 'b'.repeat(64), printers: [{ name: 'Impresora sin filtro de marca', port: 'USB001', offline: false, default: true }] }) });
     });
     await context.route('**/api/**', route => {
       const req = route.request(); const endpoint = new URL(req.url()).pathname; let body = [];
