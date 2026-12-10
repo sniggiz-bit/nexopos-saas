@@ -22,7 +22,7 @@ const server = http.createServer((request, response) => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
     const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1366, height: 900 } });
-    await context.route('https://localhost:18443/**', route => route.abort());
+    await context.route('https://127.0.0.1:18443/**', route => route.abort());
     let writes = 0;
     await context.route('**/api/**', route => {
       const req = route.request(), endpoint = new URL(req.url()).pathname;
@@ -46,6 +46,7 @@ const server = http.createServer((request, response) => {
     const origin = remote || 'http://127.0.0.1:' + server.address().port;
     await page.goto(origin + '/pos');
     await page.getByRole('button', { name: 'Configuraci\u00f3n de impresi\u00f3n', exact: true }).click();
+    await page.getByRole('radio', { name: /Directa/ }).check();
     const install = page.getByRole('link', { name: 'Descargar e instalar impresora', exact: true });
     await install.waitFor({ state: 'visible' });
     const downloadEvent = page.waitForEvent('download');

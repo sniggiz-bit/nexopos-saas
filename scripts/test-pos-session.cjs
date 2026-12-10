@@ -20,6 +20,8 @@ function load(relative) {
   return mod.exports;
 }
 const storage = new Map();
+const remembered = new Map();
+global.localStorage = { getItem: key => remembered.get(key) ?? null, setItem: (key, value) => remembered.set(key, value), removeItem: key => remembered.delete(key) };
 global.sessionStorage = { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) };
 global.window = { location: { href: '', pathname: '/pos' } };
 function reset() {
@@ -36,6 +38,34 @@ function reject(status, beforeResponse) {
   };
 }
 (async () => {
+  const { loginDestination } = load('lib/login-destination.ts');
+  assert.equal(loginDestination('TENANT_ADMIN', { pathname: '/pos', hash: '#nexopos-printer=fixture' }), '/pos#nexopos-printer=fixture');
+  assert.equal(loginDestination('MANAGER', { pathname: '/pos' }), '/pos');
+  assert.equal(loginDestination('CASHIER', { pathname: '/admin' }), '/pos');
+  assert.equal(loginDestination('TENANT_ADMIN', { pathname: '//evil.example' }), '/dashboard');
+  const sessions = load('lib/session-storage.ts');
+  const alice = { id: 'alice', email: 'alice@test.invalid', tenantId: 'tenant', role: 'CASHIER' };
+  const bob = { ...alice, id: 'bob', email: 'bob@test.invalid' };
+  sessions.saveSession('alice-token', alice);
+  storage.clear();
+  assert.equal(sessions.restoreSession().user.id, 'alice', 'Reopening the browser restores the authenticated cashier');
+  assert.equal(storage.get('token'), 'alice-token');
+  const aliceTab = new Map(storage);
+  sessions.saveSession('bob-token', bob);
+  const bobTab = new Map(storage);
+  storage.clear(); for (const [key, value] of aliceTab) storage.set(key, value);
+  assert.equal(sessions.restoreSession().user.id, 'alice', 'Another cashier login never replaces an existing tab');
+  sessions.updateSessionUser('alice-token', { ...alice, name: 'Alice updated' });
+  sessions.forgetSession();
+  assert.equal(sessions.restoreSession(), null, 'Explicit logout stays logged out');
+  storage.clear();
+  assert.equal(sessions.restoreSession().user.id, 'bob', 'Logging out of Alice preserves Bob on this device');
+  storage.clear(); for (const [key, value] of bobTab) storage.set(key, value);
+  sessions.forgetSession(); storage.clear();
+  assert.equal(sessions.restoreSession(), null, 'An expired or logged out remembered session cannot restore itself');
+  remembered.set('nexopos_remembered_session', 'broken-json');
+  assert.equal(sessions.restoreSession(), null);
+  remembered.clear();
   for (const client of [load('lib/api.ts').api, load('api/client.ts').apiClient]) {
     reset();
     await assert.rejects(client.post('/auth/login', {}, { adapter: reject(401) }));
@@ -74,6 +104,8 @@ function reject(status, beforeResponse) {
   };
   const shift = await load('api/shifts.ts').openShift({ branchId: 'branch', userId: 'cashier', tenantId: 'tenant', initialAmount: 0 }, 'verified-cashier');
   assert.equal(shift.id, 'shift');
+  client.defaults.adapter = async config => ({ status: 200, statusText: 'OK', headers: {}, config, data: '' });
+  assert.equal(await load('api/shifts.ts').getShift('branch'), null, 'An empty missing-shift response must allow opening the authenticated cashier drawer');
   const { currentShiftKey } = load('api/shifts.ts');
   assert.notDeepEqual(currentShiftKey('branch', 'alice', 'tenant'), currentShiftKey('branch', 'bob', 'tenant'));
   assert.notDeepEqual(currentShiftKey('branch', 'alice', 'tenant'), currentShiftKey('branch', 'alice', 'other-tenant'));

@@ -42,7 +42,7 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
     const [isVerifying, setIsVerifying] = useState(false);
 
     const { toast } = useToast();
-    const { user, login } = useAuth();
+    const { user, token, login } = useAuth();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
 
@@ -52,11 +52,13 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
             const r = await apiClient.get(`/users?tenantId=${user?.tenantId}`);
             return r.data;
         },
-        enabled: !!user?.tenantId && isOpen,
+        enabled: !!user?.tenantId && user.role !== 'CASHIER' && isOpen,
         staleTime: 5 * 60 * 1000,
     });
 
-    const selectedUser = tenantUsers.find(u => u.id === selectedUserId) ?? null;
+    const activeUserId = selectedUserId || user?.id || '';
+    const selectedUser: UserOption | null = tenantUsers.find(u => u.id === activeUserId) ?? (activeUserId === user?.id ? user : null);
+    const isCurrentCashier = selectedUser?.id === user?.id;
 
     const handleOpenShift = async () => {
         const amount = parseFloat(initialAmount);
@@ -68,7 +70,7 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
             setVerifyError('Selecciona un usuario para abrir el turno.');
             return;
         }
-        if (!password) {
+        if (!isCurrentCashier && !password) {
             setVerifyError('Ingresa la contraseña del usuario seleccionado.');
             return;
         }
@@ -77,11 +79,12 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
         setVerifyError('');
 
         try {
-            const loginResp = await apiClient.post('/auth/login', {
-                email: selectedUser.email,
-                password,
-            });
-            const authedUser = loginResp.data.user;
+            const credentials = isCurrentCashier
+                ? { user, access_token: token }
+                : (await apiClient.post('/auth/login', { email: selectedUser.email, password })).data;
+            const authedUser = credentials.user;
+            const cashierToken = credentials.access_token;
+            if (!authedUser || !cashierToken) throw new Error('Inicia sesión para abrir tu caja.');
 
             const branchId = authedUser.branchId ?? selectedUser.branchId;
             const tenantId = user?.tenantId;
@@ -97,7 +100,6 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
                 return;
             }
 
-            const cashierToken = loginResp.data.access_token;
             if (!cashierToken || authedUser.tenantId !== tenantId || authedUser.id !== selectedUser.id) {
                 setVerifyError('La identidad verificada no coincide con la empresa o el cajero seleccionado.');
                 return;
@@ -106,10 +108,11 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
                 { branchId, userId: authedUser.id, tenantId, initialAmount: amount },
                 cashierToken,
             );
-            // Cancel old requests before changing identity and discard their cached data.
-            await queryClient.cancelQueries();
-            queryClient.clear();
-            login(cashierToken, authedUser);
+            if (!isCurrentCashier) {
+                await queryClient.cancelQueries();
+                queryClient.clear();
+                login(cashierToken, authedUser);
+            }
             queryClient.setQueryData(currentShiftKey(branchId, authedUser.id, tenantId), newShift);
             toast({
                 variant: 'success',
@@ -146,7 +149,7 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
                         </div>
                         <DialogTitle className="text-2xl font-bold tracking-tight">Apertura de Caja</DialogTitle>
                         <p className="text-indigo-100 text-sm mt-1">
-                            Selecciona el cajero y verifica su identidad para iniciar el turno.
+                            Abre tu caja con tu sesión actual. Solo necesitas la clave si eliges otro cajero.
                         </p>
                     </DialogHeader>
                 </div>
@@ -160,13 +163,13 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
                         </div>
                         <div className="relative">
                             <select
-                                value={selectedUserId}
+                                value={activeUserId}
                                 onChange={(e) => { setSelectedUserId(e.target.value); setVerifyError(''); }}
                                 disabled={isLoadingUsers}
                                 className="w-full h-11 pl-4 pr-10 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white text-sm font-medium focus:outline-none focus:border-indigo-500 dark:focus:border-indigo-400 transition-all appearance-none disabled:opacity-50"
                             >
                                 <option value="">{isLoadingUsers ? 'Cargando usuarios...' : '-- Seleccionar usuario --'}</option>
-                                {tenantUsers.filter(u => user?.role !== 'CASHIER' || u.id === user.id).map(u => (
+                                {[...(user && !tenantUsers.some(u => u.id === user.id) ? [user as UserOption] : []), ...tenantUsers].filter(u => user?.role !== 'CASHIER' || u.id === user.id).map(u => (
                                     <option key={u.id} value={u.id}>
                                         {u.name || u.email}{u.branch?.name ? ` · ${u.branch.name}` : ''}
                                     </option>
@@ -185,9 +188,9 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
                                     <p className="text-xs font-semibold text-indigo-900 dark:text-indigo-200 truncate">
                                         {selectedUser.name || selectedUser.email}
                                     </p>
-                                    {selectedUser.branch ? (
+                                    {selectedUser.branchId ? (
                                         <p className="text-[10px] text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
-                                            <Building2 size={9} /> {selectedUser.branch.name}
+                                            <Building2 size={9} /> {selectedUser.branch?.name || 'Sucursal asignada'}
                                         </p>
                                     ) : (
                                         <p className="text-[10px] text-amber-600 dark:text-amber-400 flex items-center gap-1">
@@ -199,8 +202,8 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
                         )}
                     </div>
 
-                    {/* Password */}
-                    <div className="space-y-2">
+                    {/* A different cashier must authenticate before changing identity. */}
+                    {!isCurrentCashier && <div className="space-y-2">
                         <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
                             <Lock size={13} className="text-indigo-500" />
                             Contraseña
@@ -229,8 +232,9 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
                                 <AlertCircle size={12} className="shrink-0" /> {verifyError}
                             </p>
                         )}
-                    </div>
-
+                    </div>}
+                    {isCurrentCashier && <p className="text-xs text-muted-foreground">Continuarás como {user?.name || user?.email}. Tu caja permanece abierta al salir al panel.</p>}
+                    {isCurrentCashier && verifyError && <p role="alert" className="text-xs text-red-600">{verifyError}</p>}
                     {/* Amount */}
                     <div className="space-y-3">
                         <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
@@ -272,7 +276,7 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
 
                     <Button
                         onClick={handleOpenShift}
-                        disabled={isLoading || !selectedUserId || !password || initialAmount === ''}
+                        disabled={isLoading || !activeUserId || (!isCurrentCashier && !password) || initialAmount === ''}
                         className="h-14 w-full text-base font-bold bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-200 dark:shadow-none transition-all hover:scale-[1.02] active:scale-95 rounded-xl"
                     >
                         {isLoading ? (
@@ -283,7 +287,7 @@ export function OpenShiftModal({ isOpen }: OpenShiftModalProps) {
                         ) : (
                             <div className="flex items-center gap-2">
                                 <LogIn size={20} />
-                                <span>Verificar y Abrir Turno</span>
+                                <span>{isCurrentCashier ? 'Abrir mi caja' : 'Verificar y Abrir Turno'}</span>
                             </div>
                         )}
                     </Button>

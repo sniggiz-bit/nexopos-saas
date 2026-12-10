@@ -120,6 +120,7 @@ const origin = 'http://release-web';
     assert(await trigger.evaluate(el => el === document.activeElement), 'Escape returns focus to the printer button');
     await trigger.click(); await page.getByRole('button', { name: '80mm', exact: true }).click();
     await page.getByRole('radio', { name: /Directa/ }).check();
+    await page.getByRole('combobox', { name: 'Conexión directa', exact: true }).selectOption('serial');
     await assertPanelFits();
     await page.screenshot({ path: '/checks-results/print-settings-direct-desktop.png' });
     await panel.locator('summary').click(); await assertPanelFits();
@@ -178,7 +179,7 @@ const origin = 'http://release-web';
     await page.getByRole('button', { name: 'Cerrar configuración de impresión', exact: true }).click();
     await page.getByRole('button', { name: /Cerrar/ }).last().click();
     // Direct mode always auto-prints, including settings saved before this change.
-    await page.evaluate(() => localStorage.setItem('nexopos_print_settings', JSON.stringify({ autoPrint: false, defaultFormat: '58mm', useWebSerial: true })));
+    await page.evaluate(() => localStorage.setItem('nexopos_print_settings', JSON.stringify({ autoPrint: false, defaultFormat: '58mm', useWebSerial: true, directConnection: 'serial' })));
     await openCheckout(); await page.getByRole('button', { name: /Confirmar pago/i }).click();
     await page.getByText('Venta guardada. Impresión pendiente.', { exact: true }).waitFor();
     assert.equal(await page.evaluate(() => window.__directPrinter.fallbackFrames), 0);

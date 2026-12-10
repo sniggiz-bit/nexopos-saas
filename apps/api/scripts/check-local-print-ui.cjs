@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const { chromium, firefox } = require('/tmp/ui-check/node_modules/playwright');
 const origin = 'http://release-web';
-const local = 'https://localhost:18443';
+const local = 'https://127.0.0.1:18443';
 (async () => {
   const fixture = JSON.parse(await fs.readFile('/checks-results/context.json', 'utf8'));
   for (const [name, browserType] of [['chromium', chromium], ['firefox', firefox]]) {
@@ -12,6 +12,8 @@ const local = 'https://localhost:18443';
       const page = await browser.newPage({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' });
       const errors = []; page.on('pageerror', error => errors.push(error.message));
       await page.addInitScript(() => {
+        const query = navigator.permissions.query.bind(navigator.permissions);
+        navigator.permissions.query = descriptor => descriptor.name === 'loopback-network' ? Promise.resolve({ state: 'granted' }) : query(descriptor);
         Object.defineProperty(navigator, 'serial', { configurable: true, value: undefined });
         window.__localPrint = { frames: 0, dialogs: 0 };
         window.print = () => { window.__localPrint.dialogs++; };

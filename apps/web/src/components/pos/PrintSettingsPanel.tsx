@@ -22,9 +22,9 @@ export function PrintSettingsPanel({ compact = false, onClose }: PrintSettingsPa
         setInstallRequested(true);
         setDirectConnection('local'); setUseWebSerial(true);
         if (defaultFormat === 'A4') setDefaultFormat('80mm');
-        void localPrinter.connect();
     };
-    const busy = isPrinting || testing || status === 'connecting';
+    const busy = testing || (direct && (isPrinting || status === 'connecting'));
+    const useSystemPrinting = () => { setUseWebSerial(false); setTestResult(null); };
     const statusInfo = {
         connected: { label: directConnection === 'local' ? 'Conectado (Windows)' : 'Conectado (serial)', icon: CheckCircle2, color: 'text-emerald-500' },
         connecting: { label: 'Conectando...', icon: RefreshCw, color: 'text-amber-500' },
@@ -55,26 +55,10 @@ export function PrintSettingsPanel({ compact = false, onClose }: PrintSettingsPa
             {onClose && <button type="button" onClick={onClose} aria-label="Cerrar configuración de impresión" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><X className="h-4 w-4" /></button>}
         </div>
         <div data-testid="print-settings-scroll" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
-            <section aria-label="Instalar impresora" className="space-y-3 rounded-lg border border-primary/25 bg-primary/5 p-3">
-                <div><p className="text-sm font-semibold">Instalar impresora en este equipo</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Para Windows 10 u 11 de 64 bits. Una sola instalación, con todos los componentes incluidos. La impresora debe estar instalada en Windows.</p></div>
-                {direct && directConnection === 'local' && isConnected ? <p role="status" className="text-xs font-medium text-emerald-600">Impresora lista: {printer}. Pulsa Imprimir prueba sin venta.</p> : <>
-                    <ol className="list-decimal space-y-1 pl-4 text-xs leading-5 text-muted-foreground"><li>Descarga y abre el instalador.</li><li>Vuelve a esta pestaña y elige tu impresora.</li><li>Pulsa Imprimir prueba sin venta.</li></ol>
-                    <a href="/downloads/nexopos-print-installer.exe" download onClick={prepareInstall} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Printer className="h-4 w-4" />{installRequested ? 'Descargar instalador nuevamente' : 'Descargar e instalar impresora'}</a>
-                    {installRequested && <p role="status" className="text-xs leading-5 text-muted-foreground">Abre el archivo descargado. Puedes mantener esta pestaña abierta: detectaremos el conector cuando termine la instalación. Autoriza el acceso local si el navegador lo solicita.</p>}
-                </>}
-                <a href={localPrinterSetupUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-xs text-primary underline">Abrir diagnóstico del conector</a>
-            </section>
-            <fieldset className="space-y-2">
-                <legend className="text-xs font-semibold text-foreground">Formato de papel</legend>
-                <div className="grid grid-cols-3 gap-2">
-                    {(['80mm', '58mm', 'A4'] as const).map(format => <button key={format} type="button" aria-pressed={defaultFormat === format} onClick={() => { setDefaultFormat(format); setTestResult(null); }} className={'h-9 rounded-lg border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ' + (defaultFormat === format ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted')}>{format}</button>)}
-                </div>
-            </fieldset>
-            <ToggleRow label="Auto-imprimir al vender" description={direct ? 'Siempre activo en modo Directa' : 'Al finalizar una venta'} value={autoPrint} disabled={direct} onChange={setAutoPrint} />
             <fieldset className="space-y-2">
                 <legend className="text-xs font-semibold text-foreground">Modo de impresión</legend>
                 <div className="grid grid-cols-2 gap-2">
-                    {[{ value: false, title: 'Sistema', detail: 'USB, red o Bluetooth', icon: Monitor }, { value: true, title: 'Directa', detail: 'Sin diálogo de impresión', icon: Usb }].map(mode => <label key={mode.title} className={'relative ' + (mode.value && defaultFormat === 'A4' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer')}>
+                    {[{ value: false, title: 'Sistema', detail: 'Cualquier marca y modelo', icon: Monitor }, { value: true, title: 'Directa', detail: 'Térmicas ESC/POS, sin diálogo', icon: Usb }].map(mode => <label key={mode.title} className={'relative ' + (mode.value && defaultFormat === 'A4' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer')}>
                         <input type="radio" name={modeId} checked={direct === mode.value} disabled={mode.value && defaultFormat === 'A4'} onChange={() => { setUseWebSerial(mode.value); setTestResult(null); }} className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" />
                         <span className="flex h-full items-start gap-2 rounded-lg border border-border p-2.5 peer-checked:border-primary peer-checked:bg-primary/10 peer-focus-visible:ring-2 peer-focus-visible:ring-primary">
                             <mode.icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /><span><span className="block text-xs font-semibold">{mode.title}</span><span className="block text-[10px] leading-4 text-muted-foreground">{mode.detail}</span></span>
@@ -82,6 +66,31 @@ export function PrintSettingsPanel({ compact = false, onClose }: PrintSettingsPa
                     </label>)}
                 </div>
             </fieldset>
+            {!direct && <section aria-label="Impresión universal" className="space-y-2 rounded-lg border border-primary/25 bg-primary/5 p-3">
+                <p className="text-sm font-semibold">Imprime con cualquier impresora instalada</p>
+                <p className="text-xs leading-5 text-muted-foreground">No necesitas instalar el conector. Pulsa Imprimir prueba sin venta y elige tu impresora en la ventana de Windows. Funciona con cualquier marca y modelo con su controlador instalado.</p>
+            </section>}
+
+            {direct && directConnection === 'local' && <section aria-label="Instalar impresora" className="space-y-3 rounded-lg border border-primary/25 bg-primary/5 p-3">
+                <div><p className="text-sm font-semibold">Conectar impresora térmica de Windows</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Para Windows 10 u 11 de 64 bits. Para impresión directa de térmicas ESC/POS. Si tu modelo usa otro lenguaje, elige Sistema.</p></div>
+                {direct && directConnection === 'local' && isConnected ? <p role="status" className="text-xs font-medium text-emerald-600">Impresora lista: {printer}. Pulsa Imprimir prueba sin venta.</p> : <>
+                    <ol className="list-decimal space-y-1 pl-4 text-xs leading-5 text-muted-foreground"><li>Descarga y abre el instalador.</li><li>Vuelve a esta pestaña y pulsa Detectar impresora.</li><li>Pulsa Imprimir prueba sin venta.</li></ol>
+                    <a href="/downloads/nexopos-print-installer.exe" download onClick={prepareInstall} className="inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><Printer className="h-4 w-4" />{installRequested ? 'Descargar instalador nuevamente' : 'Descargar e instalar impresora'}</a>
+                    {installRequested && <p role="status" className="text-xs leading-5 text-muted-foreground">Abre el archivo descargado. Puedes mantener esta pestaña abierta: al terminar pulsa Detectar impresora. Confirma el certificado localhost de este equipo y autoriza el acceso local si se solicita.</p>}
+                </>}
+                <Button type="button" variant="outline" className="w-full" disabled={isPrinting || status === 'connecting'} onClick={() => { setDirectConnection('local'); setUseWebSerial(true); void localPrinter.connect(); }}><RefreshCw className="mr-2 h-4 w-4" />{status === 'connecting' ? 'Buscando conector...' : 'Ya lo instalé: Detectar impresora'}</Button>
+                <ol aria-label="Estado de la conexión" className="space-y-1 text-xs text-muted-foreground"><li>1. Conector: {localPrinter.getSnapshot().connectorReady ? 'detectado en este equipo' : 'pendiente de detectar'}</li><li>2. Impresora: {printer || 'selecciona una impresora disponible'}</li><li>3. Prueba: imprime sin registrar una venta</li></ol>
+                {localError && <p role="alert" className="text-xs text-amber-700 dark:text-amber-300">{localError}</p>}
+                <Button type="button" variant="outline" className="w-full" onClick={useSystemPrinting}>Usar Sistema: cualquier impresora</Button>
+                <a href={localPrinterSetupUrl} target="_blank" rel="noopener noreferrer" className="inline-block text-xs text-primary underline">Abrir diagnóstico del conector</a>
+            </section>}
+            <fieldset className="space-y-2">
+                <legend className="text-xs font-semibold text-foreground">Formato de papel</legend>
+                <div className="grid grid-cols-3 gap-2">
+                    {(['80mm', '58mm', 'A4'] as const).map(format => <button key={format} type="button" aria-pressed={defaultFormat === format} onClick={() => { setDefaultFormat(format); setTestResult(null); }} className={'h-9 rounded-lg border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ' + (defaultFormat === format ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted')}>{format}</button>)}
+                </div>
+            </fieldset>
+            <ToggleRow label="Auto-imprimir al vender" description={direct ? 'Siempre activo en modo Directa' : 'Al finalizar una venta'} value={autoPrint} disabled={direct} onChange={setAutoPrint} />
             {direct ? <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
                 <label className="block space-y-1 text-[11px]"><span className="block text-muted-foreground">Conexión directa</span><select aria-label="Conexión directa" disabled={busy} value={directConnection} onChange={e => setDirectConnection(e.target.value as 'serial' | 'local')} className="h-9 w-full rounded-md border border-border bg-background px-2 text-xs"><option value="local">Impresoras de Windows · USB, red o Bluetooth</option><option value="serial">Puerto serial / COM</option></select></label>
                 <div className="flex items-center justify-between gap-2">
@@ -94,7 +103,7 @@ export function PrintSettingsPanel({ compact = false, onClose }: PrintSettingsPa
                     {printers.length > 0 && <label className="block space-y-1 text-[11px]"><span>Impresora instalada</span><select aria-label="Impresora instalada" value={printer} disabled={busy} onChange={e => void localPrinter.select(e.target.value)} className="h-9 w-full rounded-md border border-border bg-background px-2 text-xs"><option value="">Selecciona una impresora</option>{printers.map(p => <option key={p.name} value={p.name} disabled={p.offline}>{p.name}{p.default ? ' · predeterminada' : ''}{p.offline ? ' · sin conexión' : ''}</option>)}</select></label>}
                 </div> : <p className="text-[11px] leading-4 text-muted-foreground">Requiere una impresora ESC/POS con puerto COM. Una impresora instalada en USB001 o similar usa la opción Impresoras de Windows.</p>}
                 {status === 'unavailable' && <p role="status" className="text-xs text-amber-500">Este navegador no permite abrir puertos COM. Elige Impresoras de Windows para usar el conector local.</p>}
-                {error && status !== 'unavailable' && <p role="alert" className="text-xs text-red-500">{error}</p>}
+                {error && directConnection !== 'local' && status !== 'unavailable' && <p role="alert" className="text-xs text-red-500">{error}</p>}
                 <details className="group border-t border-border pt-2">
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">Ajustes de la impresora<ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" /></summary>
                     <div className="mt-3 space-y-3">

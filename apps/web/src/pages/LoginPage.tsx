@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
@@ -12,7 +12,7 @@ export function LoginPage() {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [isLoading, setIsLoading] = useState(false);
-    const { login } = useAuth();
+    const { login, user, isAuthenticated, isLoading: isRestoringSession } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
     const [searchParams] = useSearchParams();
@@ -44,6 +44,10 @@ export function LoginPage() {
             setIsLoading(false);
         }
     };
+
+    if (!isRestoringSession && isAuthenticated && user) {
+        return <Navigate to={loginDestination(user.role, location.state?.from)} replace />;
+    }
 
     return (
         <div className="auth-public dark min-h-screen flex bg-[#070913] text-foreground relative overflow-hidden font-sans">

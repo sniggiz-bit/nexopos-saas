@@ -45,6 +45,7 @@ export function PosPage() {
     const currentShift = cached.offline ? cached.snapshot?.shift : shiftQuery.data;
     const canCloseShift = !cached.offline && !cached.pending.some(sale => sale.request?.offline.shiftId === currentShift?.id);
     const isLoadingShift = shiftQuery.isLoading;
+    const needsOpening = !!user && (!branchId || (shiftQuery.isSuccess && shiftQuery.data === null));
 
     const { data: branches = [] } = useQuery<{ id: string; name: string }[]>({
         queryKey: ['branches', user?.tenantId],
@@ -218,6 +219,10 @@ export function PosPage() {
         <div className="h-screen w-full flex flex-col bg-muted/30 dark:bg-background overflow-hidden">
             {/* Top bar */}
             <PosUserToolbar currentShift={currentShift} branchName={branchName} />
+            {!cached.offline && shiftQuery.isError && <div role="alert" className="flex items-center justify-between gap-3 border-b bg-amber-50 px-5 py-3 text-sm text-amber-900">
+                <span>No se pudo consultar tu caja. Tu sesión sigue activa; vuelve a intentar antes de abrir otra.</span>
+                <Button variant="outline" size="sm" onClick={() => void shiftQuery.refetch()}>Volver a consultar caja</Button>
+            </div>}
 
             {(cached.offline || cached.pending.length > 0 || cached.preparing || cached.ready || cached.storageError) && (
                 <div className="shrink-0 border-b bg-card px-5 py-2 text-xs" aria-live="polite">
@@ -379,7 +384,7 @@ export function PosPage() {
             </div>
 
             {/* Modals */}
-            <OpenShiftModal isOpen={!cached.offline && !isLoadingShift && !currentShift && !isCloseShiftModalOpen} />
+            <OpenShiftModal isOpen={!cached.offline && !isLoadingShift && needsOpening && !isCloseShiftModalOpen} />
             <CloseShiftModal
                 isOpen={isCloseShiftModalOpen && canCloseShift}
                 onClose={() => setIsCloseShiftModalOpen(false)}

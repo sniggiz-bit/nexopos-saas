@@ -5,7 +5,7 @@ import { usePrintSettings } from './usePrintSettings';
 export function useDirectPrinter() {
     const serial = useWebSerialPrinter();
     const local = useSyncExternalStore(localPrinter.subscribe, localPrinter.getSnapshot, localPrinter.getSnapshot);
-    const { directConnection, setDirectConnection, setUseWebSerial, defaultFormat, setDefaultFormat } = usePrintSettings();
+    const { directConnection, setDirectConnection, useWebSerial, setUseWebSerial, defaultFormat, setDefaultFormat } = usePrintSettings();
     useEffect(() => {
         const prefix = '#nexopos-printer=';
         if (!location.hash.startsWith(prefix)) return;
@@ -19,16 +19,16 @@ export function useDirectPrinter() {
             void localPrinter.pair(config).catch(() => undefined);
         } catch { /* Only an explicit local pairing is accepted. */ }
     }, [setDirectConnection, setUseWebSerial, defaultFormat, setDefaultFormat]);
+    const paired = localPrinter.isPaired;
     useEffect(() => {
-        if (localPrinter.isPaired && directConnection !== 'local') return;
+        // System printing never needs a local connection or local-network permission.
+        if (!useWebSerial || directConnection !== 'local' || !paired) return;
         void localPrinter.initialize();
-        return localPrinter.startAutoReconnect();
-    }, [directConnection]);
-    useEffect(() => {
-        if (local.status !== 'connected' || !localPrinter.consumeAutoPairing()) return;
-        setDirectConnection('local'); setUseWebSerial(true);
-        if (defaultFormat === 'A4') setDefaultFormat('80mm');
-    }, [local.status, setDirectConnection, setUseWebSerial, defaultFormat, setDefaultFormat]);
+        const stop = localPrinter.startAutoReconnect();
+        const reconnect = () => { void localPrinter.connect(true); };
+        window.addEventListener('focus', reconnect);
+        return () => { stop(); window.removeEventListener('focus', reconnect); };
+    }, [directConnection, useWebSerial, paired]);
     return directConnection === 'local'
         ? { ...local, connect: (_baudRate?: number) => localPrinter.connect(), cancelConnect: () => undefined, disconnect: localPrinter.disconnect, printBytes: localPrinter.printBytes, isConnected: local.status === 'connected', localError: local.error }
         : { ...serial, printers: [], printer: '', localError: local.error };

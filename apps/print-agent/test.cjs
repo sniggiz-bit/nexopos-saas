@@ -20,6 +20,12 @@ test('local printing: origin, authentication, queue isolation and uncertain-job 
     assert.equal(await new Promise((resolve, reject) => { const req = http.request(url + '/printers', { headers: { Host: 'evil.example' } }, res => { res.resume(); resolve(res.statusCode); }); req.on('error', reject); req.end(); }), 403);
     const list = await request('/printers'); assert.equal(list.status, 200); assert.equal(list.headers.get('access-control-allow-origin'), 'https://nexopos.cl'); assert.equal((await list.json()).printers[0].name, 'POS-80-Series');
     const bootstrap = await request('/bootstrap'); const pairing = await bootstrap.json();
+    const www = await request('/bootstrap', null, { Origin: 'https://www.nexopos.cl' });
+    assert.equal(www.status, 200); assert.equal(www.headers.get('access-control-allow-origin'), 'https://www.nexopos.cl');
+    const wwwSetup = await request('/?site=https%3A%2F%2Fwww.nexopos.cl');
+    assert((await wwwSetup.text()).includes('https://www.nexopos.cl/pos#nexopos-printer='));
+    const unsafeSetup = await request('/?site=https%3A%2F%2Fevil.example');
+    assert(!(await unsafeSetup.text()).includes('https://evil.example'));
     assert.equal(bootstrap.status, 200); assert.equal(pairing.token, token); assert.equal(pairing.printers[0].default, true);
     const first = job(); const results = await Promise.all([request('/jobs', first), request('/jobs', first)]); assert(results.every(r => r.status === 200)); assert.equal(calls, 1);
     assert.equal((await request('/jobs', { ...first, printer: 'different' })).status, 409); assert.equal(calls, 1);
