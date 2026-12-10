@@ -62,7 +62,7 @@ const local = 'https://127.0.0.1:18443';
       await page.evaluate(({ token, user }) => { localStorage.clear(); sessionStorage.setItem('token', token); sessionStorage.setItem('user', JSON.stringify(user)); }, { token: fixture.customerToken, user });
       await page.goto(origin + '/pos#nexopos-printer=' + encodeURIComponent(JSON.stringify({ token, printer })));
       await page.getByRole('heading', { name: 'Punto de Venta', exact: true }).waitFor();
-      await page.getByTitle('Configuración de impresión', { exact: true }).click();
+      if (!await page.getByRole('dialog', { name: 'Configuración de impresión', exact: true }).isVisible()) await page.getByTitle('Configuración de impresión', { exact: true }).click();
       await page.getByText('Conectado (Windows)', { exact: true }).waitFor();
       assert.equal(new URL(page.url()).hash, '', 'Pairing credential must be removed from the URL');
       assert.equal(await page.getByRole('combobox', { name: 'Conexión directa', exact: true }).inputValue(), 'local');
