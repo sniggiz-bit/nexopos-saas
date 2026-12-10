@@ -92,7 +92,7 @@ export class LocalPrinter {
                     || result.printers.find(p => !p.offline);
                 this.config = { token: result.token, printer: printer?.name || '' }; this.save();
                 this.update({ connectorReady: true, printers: result.printers });
-                if (!printer) throw new LocalPrintError('Conector detectado. No hay impresoras disponibles: instala o conecta tu impresora en Windows y vuelve a Detectar.');
+                if (!printer) throw new LocalPrintError(result.printers.length ? 'El conector funciona, pero Windows informa que las impresoras están sin conexión. Enciende y conecta la impresora, revisa su estado en Windows y pulsa Detectar nuevamente.' : 'Conector detectado. No hay impresoras disponibles: instala o conecta tu impresora en Windows y vuelve a Detectar.');
                 this.autoPairingPending = true;
                 this.update({ connectorReady: true, printers: result.printers, printer: printer.name, status: 'connected', error: null });
                 return true;

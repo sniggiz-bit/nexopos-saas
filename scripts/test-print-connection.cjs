@@ -25,6 +25,9 @@ global.fetch = async (url, options) => {
   assert.equal(client.getSnapshot().connectorReady, true);
   assert.equal(client.getSnapshot().status, 'error');
   assert.match(client.getSnapshot().error, /No hay impresoras disponibles/);
+  available = [{ ...printer, offline: true }]; await client.connect();
+  assert.equal(client.getSnapshot().connectorReady, true);
+  assert.match(client.getSnapshot().error, /sin conexi\u00f3n/, 'An offline Windows queue is different from a missing connector');
   available = [printer]; await client.connect();
   assert.equal(client.getSnapshot().status, 'connected');
   assert.equal(client.getSnapshot().printer, printer.name);
