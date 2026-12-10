@@ -5,7 +5,7 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const dist = path.resolve(process.argv[2] || path.join(__dirname, 'dist'));
-const user = { id: 'operator', name: 'Caja de prueba', tenantId: 'offline-test', branchId: 'branch', role: 'TENANT_ADMIN' };
+const user = { id: 'operator', email: 'operator@example.invalid', name: 'Caja de prueba', tenantId: 'offline-test', branchId: 'branch', role: 'TENANT_ADMIN' };
 const product = { id: 'a', name: 'Avena de prueba', sku: 'AVENA', barcode: '1234', unitType: 'UNIT', price: 800, minStock: 1, stock: 10, isActive: true, tenantId: user.tenantId };
 const shift = { id: 'test-shift', openedById: user.id, status: 'OPEN', branchId: user.branchId, startTime: new Date().toISOString(), initialAmount: 0 };
 const requests = [];
