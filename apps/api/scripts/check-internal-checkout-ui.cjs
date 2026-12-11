@@ -112,7 +112,13 @@ const origin = 'http://release-web';
       await frame.getByText('PRUEBA DE IMPRESION', { exact: false }).waitFor({ state: 'attached' });
       assert((await frame.locator('pre').textContent()).includes('Formato: ' + format));
       await page.getByText('Prueba abierta. Elige la impresora en el diálogo del sistema.', { exact: true }).waitFor();
-      if (format === 'A4') assert(await page.getByRole('radio', { name: /Directa/ }).isDisabled());
+      if (format === 'A4') {
+        assert(await page.getByRole('radio', { name: /Directa/ }).isEnabled(), 'System A4 must allow returning to immediate direct printing');
+        await page.getByRole('radio', { name: /Directa/ }).check();
+        assert.equal(await page.getByRole('button', { name: '80mm', exact: true }).getAttribute('aria-pressed'), 'true');
+        assert(await page.getByRole('button', { name: 'A4', exact: true }).isDisabled(), 'A4 cannot silently switch Direct back to System');
+        await page.getByRole('radio', { name: /Sistema/ }).check();
+      }
     }
     assert.equal(submissions.length, 0); assert.equal(await page.evaluate(() => window.__directPrinter.writes.length), 0);
     await page.keyboard.press('Escape'); await panel.waitFor({ state: 'hidden' });
