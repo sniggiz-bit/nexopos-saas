@@ -179,6 +179,6 @@ const server = http.createServer((req, res) => {
     await page.goto(origin + '/login');
     await page.waitForURL('**/dashboard');
     assert.equal(loginRequests, 0, 'The login page resumes a remembered session without requesting credentials');
-    console.log('PASS: own drawer without another password, dashboard return, closed-tab recovery, universal printing, connector recovery and saved mode without sales.');
+    console.log('PASS: legacy printer restored, two simulated checkouts print automatically without native dialogs, failure stays pending, reprint creates no new sale, sessions and cart remain valid.');
   } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
 })().catch(error => { console.error(error); server.close(); process.exitCode = 1; });

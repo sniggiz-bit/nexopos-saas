@@ -1,4 +1,4 @@
-import { localPrinter, localPrinterSetupUrl } from '@/utils/localPrinter';
+import { localPrinter, localPrinterSetupUrl, isVirtualPrinter } from '@/utils/localPrinter';
 import { useId, useState } from 'react';
 import { Printer, Usb, Monitor, CheckCircle2, AlertTriangle, RefreshCw, ChevronDown, X } from 'lucide-react';
 import { useDirectPrinter } from '@/hooks/useDirectPrinter';
@@ -102,7 +102,7 @@ export function PrintSettingsPanel({ compact = false, onClose }: PrintSettingsPa
                 {directConnection === 'local' ? <div className="space-y-2">
                     <p className="text-[11px] leading-4 text-muted-foreground">Usa una impresora térmica ESC/POS instalada en Windows, sin filtro de marca ni puerto COM.</p>
                     <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs"><a href={localPrinterSetupUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">Abrir conector local</a><a href="/downloads/nexopos-print-installer.exe" download onClick={prepareInstall} className="text-primary underline">Instalar o actualizar conector</a></div>
-                    {printers.length > 0 && <label className="block space-y-1 text-[11px]"><span>Impresora instalada</span><select aria-label="Impresora instalada" value={printer} disabled={busy} onChange={e => void localPrinter.select(e.target.value)} className="h-9 w-full rounded-md border border-border bg-background px-2 text-xs"><option value="">Selecciona una impresora</option>{printers.map(p => <option key={p.name} value={p.name} disabled={p.offline}>{p.name}{p.default ? ' · predeterminada' : ''}{p.offline ? ' · sin conexión' : ''}</option>)}</select></label>}
+                    {printers.length > 0 && <label className="block space-y-1 text-[11px]"><span>Impresora instalada</span><select aria-label="Impresora instalada" value={printer} disabled={busy} onChange={e => void localPrinter.select(e.target.value)} className="h-9 w-full rounded-md border border-border bg-background px-2 text-xs"><option value="">Selecciona una impresora</option>{printers.map(p => <option key={p.name} value={p.name} disabled={p.offline || isVirtualPrinter(p)}>{p.name}{p.default ? ' · predeterminada' : ''}{p.offline ? ' · sin conexión' : ''}{isVirtualPrinter(p) ? ' · virtual (solo impresión manual)' : ''}</option>)}</select></label>}
                 </div> : <p className="text-[11px] leading-4 text-muted-foreground">Requiere una impresora ESC/POS con puerto COM. Una impresora instalada en USB001 o similar usa la opción Impresoras de Windows.</p>}
                 {status === 'unavailable' && <p role="status" className="text-xs text-amber-500">Este navegador no permite abrir puertos COM. Elige Impresoras de Windows para usar el conector local.</p>}
                 {error && directConnection !== 'local' && status !== 'unavailable' && <p role="alert" className="text-xs text-red-500">{error}</p>}
