@@ -125,8 +125,9 @@ export function CloseShiftModal({ isOpen, onClose, shiftId, currentShift }: Clos
         if (!closedShift?.textReport) return;
 
         // Impresión directa USB (ESC/POS)
-        if (useWebSerial && printBytes && defaultFormat !== 'A4') {
+        if (useWebSerial) {
             try {
+                if (defaultFormat === 'A4') throw new Error('Selecciona papel de 58 mm u 80 mm para imprimir directamente.');
                 const encoder = new EscPosEncoder();
                 const columns = thermalColumns(defaultFormat, { columns80 });
                 encoder.initialize().printWidth(columns);
@@ -138,10 +139,8 @@ export function CloseShiftModal({ isOpen, onClose, shiftId, currentShift }: Clos
                 if (cutPaper) encoder.cut();
                 
                 const success = await printBytes(encoder.encode());
-                if (success) {
-                    return;
-                }
-                console.warn('[Web Serial] Falló la impresión del reporte Z, usando fallback');
+                if (!success) throw new Error('La impresora directa no está conectada. Vincúlala y vuelve a imprimir el reporte.');
+                return;
             } catch (err) {
                 toast({ variant: 'destructive', title: 'Revisa la impresión', description: err instanceof Error ? err.message : 'No se pudo enviar el reporte.' });
                 return;

@@ -314,7 +314,7 @@ export function PaymentModal({
                                 >
                                     <option value="80mm">80mm</option>
                                     <option value="58mm">58mm</option>
-                                    <option value="A4">A4</option>
+                                    <option value="A4" disabled={useWebSerial}>A4</option>
                                 </select>
                             )}
                         </div>

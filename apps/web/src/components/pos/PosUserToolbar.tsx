@@ -39,8 +39,8 @@ export function PosUserToolbar({ currentShift, branchName }: PosUserToolbarProps
     const [isOnline, setIsOnline]     = useState(navigator.onLine);
     const [showPrintSettings, setShowPrintSettings] = useState(() => window.location.hash.startsWith('#nexopos-printer='));
     const { isConnected: isWebSerialConnected } = useDirectPrinter();
-    const { useWebSerial, defaultFormat } = usePrintSettings();
-    const directMode = useWebSerial && defaultFormat !== 'A4';
+    const { useWebSerial } = usePrintSettings();
+    const directMode = useWebSerial;
 
     useEffect(() => {
         const tick = setInterval(() => setNow(new Date()), 1000);
@@ -119,6 +119,7 @@ export function PosUserToolbar({ currentShift, branchName }: PosUserToolbarProps
                         <button type="button" title="Configuración de impresión" aria-label="Configuración de impresión" className={'flex items-center gap-1 rounded-lg px-2 py-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ' + (showPrintSettings ? 'bg-slate-700 text-slate-200' : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200')}>
                             <Printer className="h-3.5 w-3.5" />
                             <span className={'-mr-1 -mt-2 h-1.5 w-1.5 rounded-full ' + (directMode ? isWebSerialConnected ? 'bg-emerald-400' : 'bg-amber-400' : 'bg-cyan-400')} />
+                            <span className="hidden text-[11px] sm:inline">{directMode ? 'Directa' : 'Sistema'}</span>
                         </button>
                     </PopoverTrigger>
                     <PopoverContent onFocusOutside={event => { if (document.getElementById('print-iframe')) event.preventDefault(); }} align="end" sideOffset={8} collisionPadding={8} aria-label="Configuración de impresión" className="flex max-h-[min(680px,var(--radix-popover-content-available-height))] w-[400px] max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-xl p-0 shadow-2xl">
