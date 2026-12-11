@@ -119,7 +119,7 @@ export function PaymentModal({
         // Disparar auto-print UNA SOLA VEZ al éxito
         if (autoPrint && saleResult && !hasAttemptedAutoPrint) {
             setHasAttemptedAutoPrint(true);
-            void receiptPrinter.print(saleResult);
+            void receiptPrinter.print(saleResult, 'automatic');
             return;
         }
 

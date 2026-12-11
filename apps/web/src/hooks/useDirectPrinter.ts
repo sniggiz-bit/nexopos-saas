@@ -5,7 +5,7 @@ import { usePrintSettings } from './usePrintSettings';
 export function useDirectPrinter() {
     const serial = useWebSerialPrinter();
     const local = useSyncExternalStore(localPrinter.subscribe, localPrinter.getSnapshot, localPrinter.getSnapshot);
-    const { directConnection, setDirectConnection, useWebSerial, setUseWebSerial, defaultFormat, setDefaultFormat } = usePrintSettings();
+    const { mode, directConnection, setDirectConnection, setUseWebSerial, defaultFormat, setDefaultFormat } = usePrintSettings();
     useEffect(() => {
         const prefix = '#nexopos-printer=';
         if (!location.hash.startsWith(prefix)) return;
@@ -21,14 +21,21 @@ export function useDirectPrinter() {
     }, [setDirectConnection, setUseWebSerial, defaultFormat, setDefaultFormat]);
     const paired = localPrinter.isPaired;
     useEffect(() => {
-        // System printing never needs a local connection or local-network permission.
-        if (!useWebSerial || directConnection !== 'local' || !paired) return;
+        // Restore legacy discovery only until a configured transport or an explicit mode is known.
+        if (mode === 'system' || (directConnection !== 'local' && (mode !== 'automatic' || paired || serial.isConnected))) return;
         void localPrinter.initialize();
         const stop = localPrinter.startAutoReconnect();
         const reconnect = () => { void localPrinter.connect(true); };
         window.addEventListener('focus', reconnect);
         return () => { stop(); window.removeEventListener('focus', reconnect); };
-    }, [directConnection, useWebSerial, paired]);
+    }, [directConnection, mode, paired, serial.isConnected]);
+    useEffect(() => {
+        if (mode !== 'automatic') return;
+        if (directConnection === 'serial' && serial.isConnected) setUseWebSerial(true);
+        else if (local.status === 'connected' && localPrinter.consumeAutoPairing()) {
+            setDirectConnection('local'); setUseWebSerial(true);
+        }
+    }, [mode, directConnection, serial.isConnected, local.status, setDirectConnection, setUseWebSerial]);
     return directConnection === 'local'
         ? { ...local, connect: (_baudRate?: number) => localPrinter.connect(), cancelConnect: () => undefined, disconnect: localPrinter.disconnect, printBytes: localPrinter.printBytes, isConnected: local.status === 'connected', localError: local.error }
         : { ...serial, printers: [], printer: '', localError: local.error };

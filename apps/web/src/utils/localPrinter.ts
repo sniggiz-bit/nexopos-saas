@@ -8,6 +8,10 @@ function newJobId(): string {
 }
 interface LocalConfig { token: string; printer: string }
 export interface InstalledPrinter { name: string; port: string; offline: boolean; default?: boolean }
+export function isVirtualPrinter(printer: InstalledPrinter): boolean {
+    return /^(PORTPROMPT:|FILE:|SHRFAX:|XPSPORT:|ADOBEPDF)/i.test(printer.port || '') || /onenote/i.test(printer.port || '')
+        || /(^|\\)(Microsoft Print to PDF|Microsoft XPS Document Writer|OneNote(?: for Windows 10)?|Fax|Adobe PDF|PDFCreator)$/i.test(printer.name);
+}
 export class LocalPrintError extends Error {
     readonly status?: number;
     constructor(message: string, status?: number) { super(message); this.status = status; }
@@ -87,12 +91,13 @@ export class LocalPrinter {
         this.discoveryPromise = (async () => {
             try {
                 const result = await this.bootstrap();
-                const printer = result.printers.find(p => p.name === preferredPrinter && !p.offline)
-                    || result.printers.find(p => p.default && !p.offline)
-                    || result.printers.find(p => !p.offline);
+                const physical = result.printers.filter(p => !isVirtualPrinter(p));
+                const printer = physical.find(p => p.name === preferredPrinter && !p.offline)
+                    || physical.find(p => p.default && !p.offline)
+                    || physical.find(p => !p.offline);
                 this.config = { token: result.token, printer: printer?.name || '' }; this.save();
                 this.update({ connectorReady: true, printers: result.printers });
-                if (!printer) throw new LocalPrintError(result.printers.length ? 'El conector funciona, pero Windows informa que las impresoras están sin conexión. Enciende y conecta la impresora, revisa su estado en Windows y pulsa Detectar nuevamente.' : 'Conector detectado. No hay impresoras disponibles: instala o conecta tu impresora en Windows y vuelve a Detectar.');
+                if (!printer) throw new LocalPrintError(physical.length ? 'El conector funciona, pero Windows informa que las impresoras están sin conexión. Enciende y conecta la impresora, revisa su estado en Windows y pulsa Detectar nuevamente.' : result.printers.length ? 'Solo hay impresoras virtuales disponibles. Conecta una impresora física para imprimir automáticamente sin ventanas.' : 'Conector detectado. No hay impresoras disponibles: instala o conecta tu impresora en Windows y vuelve a Detectar.');
                 this.autoPairingPending = true;
                 this.update({ connectorReady: true, printers: result.printers, printer: printer.name, status: 'connected', error: null });
                 return true;
@@ -108,7 +113,6 @@ export class LocalPrinter {
         if (this.startupAttempted) return Promise.resolve(false);
         this.startupAttempted = true;
         this.startupPromise = (async () => {
-            if (!this.config?.token) return this.discover();
             await this.connect(true);
             return false;
         })().finally(() => { this.startupPromise = null; });
@@ -147,6 +151,10 @@ export class LocalPrinter {
             const result = await this.request('/printers');
             if (!Array.isArray(result.printers) || !result.printers.every((p: InstalledPrinter) => typeof p.name === 'string' && typeof p.offline === 'boolean' && (p.default === undefined || typeof p.default === 'boolean'))) throw new LocalPrintError('El conector no informó las impresoras.');
             const printer = result.printers.find((p: InstalledPrinter) => p.name === this.config?.printer);
+            if (printer && isVirtualPrinter(printer)) {
+                this.update({ connectorReady: true, printers: result.printers, printer: printer.name, status: 'error', error: 'La impresora seleccionada es virtual y puede abrir ventanas. Selecciona una impresora física para el envío directo.' });
+                return;
+            }
             this.update({ connectorReady: true, printers: result.printers, printer: printer?.name || '', status: printer && !printer.offline ? 'connected' : 'error', error: !printer ? 'Selecciona una impresora instalada en este equipo.' : printer.offline ? 'La impresora está sin conexión en Windows.' : null });
         } catch (error) {
             if (!(error instanceof LocalPrintError) || !error.status) this.update({ connectorReady: false });

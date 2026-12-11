@@ -47,7 +47,8 @@ export function isRealDtePdf(url?: string | null): boolean {
  * Comportamiento:
  * En modo directo envía el comprobante o la boleta con timbre al puerto conectado.
  * Los errores nunca cambian automáticamente al diálogo del sistema.
- * En modo sistema se conserva el PDF o el diálogo HTML.
+ * El cobro automático siempre usa envío directo, incluso con preferencias antiguas.
+ * El PDF o el diálogo HTML quedan disponibles para la impresión manual del sistema.
  */
 export async function printSaleAction(
     sale: Sale,
@@ -55,12 +56,14 @@ export async function printSaleAction(
     tenant?: Tenant | null,
     useWebSerial?: boolean,
     printBytes?: (data: Uint8Array) => Promise<boolean>,
-    options: ThermalOptions & { connection?: 'serial' | 'local' } = {},
+    options: ThermalOptions & { connection?: 'serial' | 'local'; automatic?: boolean } = {},
 ): Promise<void> {
-    if (useWebSerial) {
-        if (format === 'A4') throw new SilentPrintError('Venta guardada. La impresión directa requiere papel de 58 mm u 80 mm. Selecciona un formato térmico y pulsa Reimprimir.');
+    if (useWebSerial || options.automatic) {
+        const directFormat = options.automatic && format === 'A4' ? '80mm' : format;
+        if (directFormat === 'A4') throw new SilentPrintError('Venta guardada. La impresión directa requiere papel de 58 mm u 80 mm. Selecciona un formato térmico y pulsa Reimprimir.');
         if (!printBytes) throw new SilentPrintError('Venta guardada. Vincula una impresora directa y pulsa Reimprimir.');
-        await sendSaleToPrinter(sale, format, tenant, options, { isReady: () => (options.connection === 'local' ? localPrinter : serialPrinter).getSnapshot().status === 'connected', write: printBytes }, getDtePrintData);
+        if (options.automatic && options.connection === 'local' && localPrinter.getSnapshot().status !== 'connected') await localPrinter.connect();
+        await sendSaleToPrinter(sale, directFormat, tenant, options, { isReady: () => (options.connection === 'local' ? localPrinter : serialPrinter).getSnapshot().status === 'connected', write: printBytes }, getDtePrintData);
         return;
     }
     if (sale.dteVerifiedAt && sale.dteProviderId && isRealDtePdf(sale.dtePdfUrl)) {
