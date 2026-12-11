@@ -1,4 +1,4 @@
-﻿const assert = require('node:assert/strict');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
@@ -6,6 +6,7 @@ const { chromium } = require('playwright');
 const root = path.resolve(process.env.NEXOPOS_WEB_DIST || path.join(__dirname, '../apps/web/dist'));
 const output = path.resolve(process.env.NEXOPOS_TEST_OUTPUT || path.join(__dirname, '../apps/print-agent/.build'));
 const user = { id: 'resume-cashier', name: 'Cajero persistente', email: 'resume@example.test', role: 'TENANT_ADMIN', tenantId: 'resume-company', branchId: 'resume-branch', modules: ['POS'] };
+const products = Array.from({ length: 7 }, (_, i) => ({ id: 'layout-' + i, name: 'ADAPTADOR DE AUDIO AUXILIAR A LIGHTNING 3.5MM - PRODUCTO CON NOMBRE MUY LARGO ' + i, price: i === 0 ? 1234567 : 6500 + i * 100, stock: 99, unitType: i === 6 ? 'WEIGHT' : 'UNIT', sku: 'LAYOUT-' + i }));
 const shift = { id: 'resume-shift', openedById: user.id, branchId: user.branchId, status: 'OPEN', initialAmount: 0, startTime: new Date().toISOString() };
 const server = http.createServer((req, res) => {
   const pathname = new URL(req.url, 'http://localhost').pathname;
@@ -38,7 +39,7 @@ const server = http.createServer((req, res) => {
       if (endpoint.startsWith('/api/dashboard/') || endpoint === '/api/dte-config/stats') return route.abort();
       if (endpoint === '/api/auth/login') { loginRequests++; throw Error('Current cashier should not need to log in again'); }
       if (endpoint === '/api/auth/me') body = { user };
-      else if (endpoint === '/api/products') body = { data: [], total: 0, totalPages: 1 };
+      else if (endpoint === '/api/products') body = { data: products, total: products.length, totalPages: 1 };
       else if (endpoint === '/api/branches') body = [{ id: user.branchId, name: 'Sucursal persistente' }];
       else if (endpoint.startsWith('/api/shifts/current/')) body = hasShift ? shift : null;
       else if (endpoint === '/api/shifts/open' && req.method() === 'POST') { assert.equal(req.headers().authorization, 'Bearer resume-token'); hasShift = true; body = shift; }
@@ -64,6 +65,35 @@ const server = http.createServer((req, res) => {
     await page.close(); page = await context.newPage(); await page.goto(origin + '/pos');
     await page.getByRole('heading', { name: 'Punto de Venta', exact: true }).waitFor();
     assert.equal(await page.evaluate(() => sessionStorage.getItem('token')), 'resume-token');
+    // Regression: long names must never push prices outside the visible cart.
+    for (const [index, product] of products.entries()) {
+      await page.getByRole('button', { name: 'Agregar ' + product.name + ' al carrito', exact: true }).click();
+      if (![0, 3, 6].includes(index)) continue;
+      for (const width of [1024, 1366, 1920]) {
+        await page.setViewportSize({ width, height: 768 });
+        const layout = await page.locator('[aria-label="Productos del carrito"]').evaluate(viewport => {
+          const bounds = viewport.getBoundingClientRect();
+          return {
+            overflow: viewport.scrollWidth > viewport.clientWidth + 1,
+            prices: [...viewport.querySelectorAll('[data-cart-subtotal]')].map(price => {
+              const box = price.getBoundingClientRect(); const style = getComputedStyle(price);
+              const row = price.closest('[data-cart-item]'); const remove = row.querySelector('[title^="Eliminar"]');
+              const button = remove.getBoundingClientRect();
+              return { text: price.textContent, left: box.left >= bounds.left, right: box.right <= bounds.right, fits: price.scrollWidth <= price.clientWidth + 1, font: parseFloat(style.fontSize), actions: button.right <= bounds.right };
+            })
+          };
+        });
+        assert.equal(layout.overflow, false, 'Cart must not overflow horizontally at ' + width);
+        assert.equal(layout.prices.length, index + 1);
+        for (const price of layout.prices) {
+          assert(price.left && price.right && price.fits && price.actions, JSON.stringify({ width, count: index + 1, price }));
+          assert(price.font >= 14, 'Amounts must remain readable with many items');
+        }
+      }
+    }
+    await page.setViewportSize({ width: 1366, height: 768 });
+    fs.mkdirSync(output, { recursive: true });
+    await page.screenshot({ path: path.join(output, 'cart-prices-visible.png') });
     await page.getByRole('button', { name: 'Configuraci\u00f3n de impresi\u00f3n', exact: true }).click();
     assert(await page.getByRole('radio', { name: /Sistema/ }).isChecked());
     assert.equal(localRequests, 0, 'Universal printing must never depend on a connector');

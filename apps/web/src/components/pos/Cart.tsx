@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { useCart } from '@/context/CartContext';
 import { ShoppingCart, Clock, X, BookmarkPlus, ShoppingBag } from 'lucide-react';
 import { formatPrice } from '@/utils/formatters';
@@ -115,7 +114,7 @@ export function Cart({ onConfirm, onCheckoutClose, isProcessing, isSuccess, isEr
         }
     };
 
-    const outerClass = 'relative flex flex-col h-full bg-card border-l border-border shadow-xl overflow-hidden';
+    const outerClass = 'relative flex min-w-0 flex-col h-full bg-card border-l border-border shadow-xl overflow-hidden';
 
     if (checkoutMode) {
         const back = () => { if (!isSuccess) restoredQuoteIdRef.current = null; setCheckoutMode(null); onCheckoutClose?.(); };
@@ -171,7 +170,7 @@ export function Cart({ onConfirm, onCheckoutClose, isProcessing, isSuccess, isEr
             {/* ── Content ── */}
             <div className="flex-1 overflow-hidden relative">
                 {activeTab === 'cart' ? (
-                    <ScrollArea className="h-full bg-card">
+                    <div aria-label="Productos del carrito" className="h-full min-w-0 overflow-y-auto overflow-x-hidden bg-card scrollbar-thin">
                         <div className={cn(
                             "p-3 pb-52",
                             items.length > 5 ? "space-y-1" : items.length > 3 ? "space-y-1.5" : "space-y-2"
@@ -180,7 +179,7 @@ export function Cart({ onConfirm, onCheckoutClose, isProcessing, isSuccess, isEr
                                 <CartItem key={item.productId} item={item} />
                             ))}
                         </div>
-                    </ScrollArea>
+                    </div>
                 ) : (
                     <PresalesList
                         quotes={pendingQuotes}
