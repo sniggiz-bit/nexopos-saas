@@ -17,7 +17,7 @@ export function PrintSettingsPanel({ compact = false, onClose }: PrintSettingsPa
     const [testing, setTesting] = useState(false);
     const [installRequested, setInstallRequested] = useState(false);
     const modeId = useId();
-    const direct = useWebSerial && defaultFormat !== 'A4';
+    const direct = useWebSerial;
     const prepareInstall = () => {
         setInstallRequested(true);
         setDirectConnection('local'); setUseWebSerial(true);
@@ -37,6 +37,7 @@ export function PrintSettingsPanel({ compact = false, onClose }: PrintSettingsPa
         setTesting(true); setTestResult(null);
         try {
             if (direct) {
+                if (defaultFormat === 'A4') throw new Error('Selecciona papel de 58 mm u 80 mm para imprimir directamente.');
                 const sent = await printBytes(generatePrinterTest(defaultFormat, { columns80, cutPaper }));
                 setTestResult(sent ? 'Prueba enviada al puerto. Comprueba el texto y el ancho en el papel.' : 'Conecta la impresora para enviar la prueba.');
             } else {
@@ -58,8 +59,8 @@ export function PrintSettingsPanel({ compact = false, onClose }: PrintSettingsPa
             <fieldset className="space-y-2">
                 <legend className="text-xs font-semibold text-foreground">Modo de impresión</legend>
                 <div className="grid grid-cols-2 gap-2">
-                    {[{ value: false, title: 'Sistema', detail: 'Cualquier marca y modelo', icon: Monitor }, { value: true, title: 'Directa', detail: 'Térmicas ESC/POS, sin diálogo', icon: Usb }].map(mode => <label key={mode.title} className={'relative ' + (mode.value && defaultFormat === 'A4' ? 'cursor-not-allowed opacity-50' : 'cursor-pointer')}>
-                        <input type="radio" name={modeId} checked={direct === mode.value} disabled={mode.value && defaultFormat === 'A4'} onChange={() => { setUseWebSerial(mode.value); setTestResult(null); }} className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed" />
+                    {[{ value: false, title: 'Sistema', detail: 'Cualquier marca y modelo', icon: Monitor }, { value: true, title: 'Directa', detail: 'Térmicas ESC/POS, sin diálogo', icon: Usb }].map(mode => <label key={mode.title} className="relative cursor-pointer">
+                        <input type="radio" name={modeId} checked={direct === mode.value} onChange={() => { setUseWebSerial(mode.value); setTestResult(null); }} className="peer absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" />
                         <span className="flex h-full items-start gap-2 rounded-lg border border-border p-2.5 peer-checked:border-primary peer-checked:bg-primary/10 peer-focus-visible:ring-2 peer-focus-visible:ring-primary">
                             <mode.icon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" /><span><span className="block text-xs font-semibold">{mode.title}</span><span className="block text-[10px] leading-4 text-muted-foreground">{mode.detail}</span></span>
                         </span>
@@ -87,8 +88,9 @@ export function PrintSettingsPanel({ compact = false, onClose }: PrintSettingsPa
             <fieldset className="space-y-2">
                 <legend className="text-xs font-semibold text-foreground">Formato de papel</legend>
                 <div className="grid grid-cols-3 gap-2">
-                    {(['80mm', '58mm', 'A4'] as const).map(format => <button key={format} type="button" aria-pressed={defaultFormat === format} onClick={() => { setDefaultFormat(format); setTestResult(null); }} className={'h-9 rounded-lg border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ' + (defaultFormat === format ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted')}>{format}</button>)}
+                    {(['80mm', '58mm', 'A4'] as const).map(format => <button key={format} type="button" disabled={direct && format === 'A4'} aria-pressed={defaultFormat === format} onClick={() => { setDefaultFormat(format); setTestResult(null); }} className={'h-9 rounded-lg border text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ' + (defaultFormat === format ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted')}>{format}</button>)}
                 </div>
+                {direct && <p className="text-[11px] text-muted-foreground">Directa imprime inmediatamente en papel térmico. Para A4 selecciona Sistema.</p>}
             </fieldset>
             <ToggleRow label="Auto-imprimir al vender" description={direct ? 'Siempre activo en modo Directa' : 'Al finalizar una venta'} value={autoPrint} disabled={direct} onChange={setAutoPrint} />
             {direct ? <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">

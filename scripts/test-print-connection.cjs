@@ -18,6 +18,7 @@ global.fetch = async (url, options) => {
   return new Response(JSON.stringify({ ok: status === 200, token, printers: available }), { status });
 };
 (async () => {
+  await require('./test-print-routing.cjs')(storage);
   const client = new LocalPrinter();
   await client.connect(true);
   assert.equal(requests.length, 0, 'Background discovery must not trigger a permission request');

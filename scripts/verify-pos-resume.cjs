@@ -24,10 +24,13 @@ const server = http.createServer((req, res) => {
     const context = await browser.newContext({ serviceWorkers: 'block' });
     await context.routeWebSocket('**/*', socket => socket.close());
     let hasShift = false; let loginRequests = 0; let sales = 0; let localRequests = 0; let localBlocked = true;
-    await context.addInitScript(() => { window.__testPrints = 0; window.print = () => { window.__testPrints++; }; });
+    let directJobs = 0; let nativePrints = 0;
+    await context.exposeFunction('__recordNativePrint', () => { nativePrints++; });
+    await context.addInitScript(() => { window.__testPrints = 0; window.print = () => { window.__testPrints++; void window.__recordNativePrint(); }; });
     await context.route('https://127.0.0.1:18443/**', route => {
       localRequests++;
       if (localBlocked) return route.abort();
+      if (route.request().method() === 'POST' && route.request().url().endsWith('/jobs')) directJobs++;
       const headers = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Private-Network': 'true', 'Content-Type': 'application/json' };
       if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
       return route.fulfill({ headers, body: JSON.stringify({ ok: true, token: 'b'.repeat(64), printers: [{ name: 'Impresora sin filtro de marca', port: 'USB001', offline: false, default: true }] }) });
@@ -108,6 +111,30 @@ const server = http.createServer((req, res) => {
     await page.getByRole('button', { name: /Ya lo instal/ }).click();
     await page.getByText('Conectado (Windows)', { exact: true }).waitFor();
     assert.equal(await page.getByRole('combobox', { name: 'Impresora instalada', exact: true }).inputValue(), 'Impresora sin filtro de marca');
+    const nativeBeforeDirect = nativePrints;
+    await page.getByRole('button', { name: 'Imprimir prueba sin venta', exact: true }).click();
+    await page.getByText('Prueba enviada al puerto. Comprueba el texto y el ancho en el papel.', { exact: true }).waitFor();
+    assert.equal(directJobs, 1, 'Direct submits exactly one connector job');
+    assert.equal(nativePrints, nativeBeforeDirect, 'Direct never calls window.print, including frames');
+    localBlocked = true;
+    await page.getByRole('button', { name: 'Imprimir prueba sin venta', exact: true }).click();
+    await page.getByRole('alert').waitFor();
+    assert.equal(nativePrints, nativeBeforeDirect, 'Failed direct printing must not fall back to a native dialog');
+    assert(await page.getByRole('radio', { name: /Directa/ }).isChecked());
+    localBlocked = false;
+    await page.evaluate(() => {
+      const settings = JSON.parse(localStorage.getItem('nexopos_print_settings'));
+      localStorage.setItem('nexopos_print_settings', JSON.stringify({ ...settings, useWebSerial: true, defaultFormat: 'A4' }));
+    });
+    await page.reload();
+    await page.getByRole('button', { name: 'Configuraci\u00f3n de impresi\u00f3n', exact: true }).click();
+    assert(await page.getByRole('radio', { name: /Directa/ }).isChecked(), 'Legacy A4 must retain Direct after reload');
+    assert.equal(await page.getByRole('button', { name: '80mm', exact: true }).getAttribute('aria-pressed'), 'true');
+    assert(await page.getByRole('button', { name: 'A4', exact: true }).isDisabled());
+    await page.getByRole('radio', { name: /Sistema/ }).check();
+    await page.getByRole('button', { name: 'A4', exact: true }).click();
+    await page.getByRole('radio', { name: /Directa/ }).check();
+    assert.equal(await page.getByRole('button', { name: '80mm', exact: true }).getAttribute('aria-pressed'), 'true');
     await page.getByRole('radio', { name: /Sistema/ }).check();
     const before = localRequests; await page.reload();
     await page.getByRole('button', { name: 'Configuraci\u00f3n de impresi\u00f3n', exact: true }).click();

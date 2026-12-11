@@ -57,7 +57,8 @@ export async function printSaleAction(
     printBytes?: (data: Uint8Array) => Promise<boolean>,
     options: ThermalOptions & { connection?: 'serial' | 'local' } = {},
 ): Promise<void> {
-    if (useWebSerial && format !== 'A4') {
+    if (useWebSerial) {
+        if (format === 'A4') throw new SilentPrintError('Venta guardada. La impresión directa requiere papel de 58 mm u 80 mm. Selecciona un formato térmico y pulsa Reimprimir.');
         if (!printBytes) throw new SilentPrintError('Venta guardada. Vincula una impresora directa y pulsa Reimprimir.');
         await sendSaleToPrinter(sale, format, tenant, options, { isReady: () => (options.connection === 'local' ? localPrinter : serialPrinter).getSnapshot().status === 'connected', write: printBytes }, getDtePrintData);
         return;

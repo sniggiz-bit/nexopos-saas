@@ -10,7 +10,9 @@ let fallback = '';
 const getSnapshot = () => { try { return localStorage.getItem(key) || ''; } catch { return fallback; } };
 function readSettings(raw: string): PrintSettings {
     let saved: any = {}; try { saved = JSON.parse(raw) || {}; } catch { /* Use defaults for invalid storage. */ }
-    const format: PrintFormat = ['80mm', '58mm', 'A4'].includes(saved.defaultFormat) ? saved.defaultFormat : '80mm';
+    const direct = saved.useWebSerial === true;
+    // A saved A4 format must never silently turn a direct printer into system printing.
+    const format: PrintFormat = ['80mm', '58mm', 'A4'].includes(saved.defaultFormat) && !(direct && saved.defaultFormat === 'A4') ? saved.defaultFormat : '80mm';
     return {
         autoPrint: saved.autoPrint === true || (saved.useWebSerial === true && format !== 'A4'), useWebSerial: saved.useWebSerial === true,
         defaultFormat: format, directConnection: saved.directConnection === 'local' ? 'local' : saved.directConnection === 'serial' ? 'serial' : 'local',
