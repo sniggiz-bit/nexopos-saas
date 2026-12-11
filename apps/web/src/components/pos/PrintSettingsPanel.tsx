@@ -92,7 +92,7 @@ export function PrintSettingsPanel({ compact = false, onClose }: PrintSettingsPa
                 </div>
                 {direct && <p className="text-[11px] text-muted-foreground">Directa imprime inmediatamente en papel térmico. Para A4 selecciona Sistema.</p>}
             </fieldset>
-            <ToggleRow label="Auto-imprimir al vender" description={direct ? 'Siempre activo en modo Directa' : 'Al finalizar una venta'} value={autoPrint} disabled={direct} onChange={setAutoPrint} />
+            {direct ? <ToggleRow label="Auto-imprimir al vender" description="Siempre activo en modo Directa" value={autoPrint} disabled onChange={setAutoPrint} /> : <p className="text-xs text-muted-foreground">Sistema se usa para impresión manual. Para imprimir automáticamente al cobrar, conecta la impresora directa.</p>}
             {direct ? <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-3">
                 <label className="block space-y-1 text-[11px]"><span className="block text-muted-foreground">Conexión directa</span><select aria-label="Conexión directa" disabled={busy} value={directConnection} onChange={e => setDirectConnection(e.target.value as 'serial' | 'local')} className="h-9 w-full rounded-md border border-border bg-background px-2 text-xs"><option value="local">Impresoras de Windows · USB, red o Bluetooth</option><option value="serial">Puerto serial / COM</option></select></label>
                 <div className="flex items-center justify-between gap-2">

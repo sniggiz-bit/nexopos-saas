@@ -143,7 +143,7 @@ export function CheckoutPanel({
         try {
             setIsSubmitting(true);
             const result = await onConfirm(payments, internalMode ? 0 : dteType, customerId);
-            if (autoPrint && result) await receiptPrinter.print(result);
+            if (autoPrint && result) await receiptPrinter.print(result, 'automatic');
         } catch (_err) {
             // Handled in mutation/toast
         } finally {

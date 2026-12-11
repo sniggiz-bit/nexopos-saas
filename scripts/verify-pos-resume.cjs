@@ -49,7 +49,13 @@ const server = http.createServer((req, res) => {
       else if (endpoint === '/api/shifts/overview') body = { active: hasShift, openCashiers: hasShift ? 1 : 0, initialAmount: 0, paymentMethods: { EFECTIVO: 0, DEBITO: 0, CREDITO: 0, TRANSFERENCIA: 0 } };
       else if (endpoint === '/api/dte-config/sales-mode') body = { mode: 'internal' };
       else if (endpoint.startsWith('/api/tenants/')) body = { id: user.tenantId, name: 'Empresa persistente', settings: {} };
-      if (endpoint === '/api/sales' && req.method() === 'POST') sales++;
+      if (endpoint === '/api/sales' && req.method() === 'POST') {
+        sales++;
+        const payload = req.postDataJSON();
+        body = { ...payload, id: 'resume-sale-' + sales, status: 'COMPLETED', dteType: 0, dteStatus: 'INTERNO',
+          createdAt: new Date().toISOString(), total: payload.items.reduce((sum, item) => sum + item.quantity * item.price, 0),
+          items: payload.items.map(item => ({ ...item, product: products.find(product => product.id === item.productId) })) };
+      }
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
     });
     let page = await context.newPage();
@@ -131,6 +137,33 @@ const server = http.createServer((req, res) => {
     assert(await page.getByRole('radio', { name: /Directa/ }).isChecked(), 'Legacy A4 must retain Direct after reload');
     assert.equal(await page.getByRole('button', { name: '80mm', exact: true }).getAttribute('aria-pressed'), 'true');
     assert(await page.getByRole('button', { name: 'A4', exact: true }).isDisabled());
+    await page.evaluate(() => localStorage.setItem('nexopos_print_settings', JSON.stringify({ useWebSerial: false, autoPrint: true, defaultFormat: '58mm', directConnection: 'local' })));
+    await page.reload();
+    await page.getByRole('button', { name: 'Configuraci\u00f3n de impresi\u00f3n', exact: true }).click();
+    assert(await page.getByRole('radio', { name: /Directa/ }).isChecked(), 'The previous pairing must automatically recover Direct from legacy System');
+    await page.getByRole('button', { name: 'Cerrar configuraci\u00f3n de impresi\u00f3n', exact: true }).click();
+    await page.getByRole('button', { name: 'Agregar ' + products[0].name + ' al carrito', exact: true }).click();
+    await page.getByRole('button', { name: /COBRAR/ }).click();
+    await page.getByRole('button', { name: /Confirmar pago/i }).click();
+    await page.getByText('Enviado a la impresora', { exact: true }).waitFor();
+    assert.equal(sales, 1); assert.equal(directJobs, 2); assert.equal(nativePrints, nativeBeforeDirect);
+    await page.reload();
+    localBlocked = true;
+    await page.getByRole('button', { name: 'Agregar ' + products[0].name + ' al carrito', exact: true }).click();
+    await page.getByRole('button', { name: /COBRAR/ }).click();
+    await page.getByRole('button', { name: /Confirmar pago/i }).click();
+    await page.getByText('Venta guardada. Impresi\u00f3n pendiente.', { exact: true }).waitFor();
+    assert.equal(sales, 2); assert.equal(directJobs, 2); assert.equal(nativePrints, nativeBeforeDirect);
+    localBlocked = false;
+    await page.getByRole('button', { name: 'Configuraci\u00f3n de impresi\u00f3n', exact: true }).click();
+    await page.getByRole('button', { name: /Ya lo instal/ }).click();
+    await page.getByText('Conectado (Windows)', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Cerrar configuraci\u00f3n de impresi\u00f3n', exact: true }).click();
+    await page.getByRole('button', { name: 'Reimprimir Ticket', exact: true }).click();
+    await page.getByText('Enviado a la impresora', { exact: true }).waitFor();
+    assert.equal(sales, 2); assert.equal(directJobs, 3); assert.equal(nativePrints, nativeBeforeDirect);
+    await page.reload();
+    await page.getByRole('button', { name: 'Configuraci\u00f3n de impresi\u00f3n', exact: true }).click();
     await page.getByRole('radio', { name: /Sistema/ }).check();
     await page.getByRole('button', { name: 'A4', exact: true }).click();
     await page.getByRole('radio', { name: /Directa/ }).check();
@@ -140,7 +173,7 @@ const server = http.createServer((req, res) => {
     await page.getByRole('button', { name: 'Configuraci\u00f3n de impresi\u00f3n', exact: true }).click();
     assert(await page.getByRole('radio', { name: /Sistema/ }).isChecked());
     assert.equal(localRequests, before, 'Reconnect must preserve the selected system mode');
-    assert.equal(sales, 0); assert.equal(loginRequests, 0);
+    assert.equal(sales, 2, 'Only two simulated checkouts; reprinting never creates another sale'); assert.equal(loginRequests, 0);
     fs.mkdirSync(output, { recursive: true });
     await page.screenshot({ path: path.join(output, 'universal-printing.png') });
     await page.goto(origin + '/login');

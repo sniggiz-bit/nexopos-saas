@@ -36,16 +36,32 @@ module.exports = async storage => {
     settings.setUseWebSerial(true);
     assert.equal(usePrintSettings().defaultFormat, '80mm', 'Switching from System A4 to Direct must work');
     assert.equal(usePrintSettings().useWebSerial, true);
+    storage.set('nexopos_local_printer', JSON.stringify({ token: 'a'.repeat(64), printer: 'POS-80 configurada' }));
+    storage.set(key, JSON.stringify({ useWebSerial: false, autoPrint: true, defaultFormat: 'A4', directConnection: 'serial' }));
+    settings = usePrintSettings();
+    assert.equal(settings.mode, 'automatic');
+    assert.equal(settings.useWebSerial, true, 'Previously paired devices recover Direct even if legacy System was saved');
+    assert.equal(settings.directConnection, 'local');
+    assert.equal(settings.defaultFormat, '80mm');
+    storage.set(key, JSON.stringify({ useWebSerial: false, autoPrint: false, defaultFormat: 'A4' }));
+    assert.equal(usePrintSettings().mode, 'system', 'An old explicit manual-only configuration must not be overridden');
+    storage.set(key, JSON.stringify({ useWebSerial: false, autoPrint: true, defaultFormat: 'A4' }));
+    settings = usePrintSettings();
+    settings.setUseWebSerial(false);
+    assert.equal(usePrintSettings().mode, 'system');
+    assert.equal(usePrintSettings().useWebSerial, false, 'A new explicit manual choice is respected');
+    assert.equal(usePrintSettings().autoPrint, false);
+    storage.delete('nexopos_local_printer');
     storage.delete(key);
   } finally { global.window = previousWindow; }
 
-  let ready = true; let jobs = 0; let nativeDialogs = 0; let pdfDialogs = 0;
+  let ready = true; let jobs = 0; let nativeDialogs = 0; let pdfDialogs = 0; let connections = 0; let available = true;
   class SilentPrintError extends Error {}
   class LocalPrintError extends Error {}
   class DirectPrintWriteError extends Error {}
   const snapshot = () => ({ status: ready ? 'connected' : 'disconnected' });
   const { printSaleAction } = load('components/pos/receipts/ReceiptRenderer.tsx', {
-    '@/utils/localPrinter': { localPrinter: { getSnapshot: snapshot }, LocalPrintError },
+    '@/utils/localPrinter': { localPrinter: { getSnapshot: snapshot, connect: async () => { connections++; ready = available; } }, LocalPrintError },
     '@/utils/serialPrinter': { serialPrinter: { getSnapshot: snapshot }, DirectPrintWriteError },
     '@/utils/silentSalePrint': { SilentPrintError, sendSaleToPrinter: async (_sale, _format, _tenant, _options, transport) => {
       if (!transport.isReady() || !await transport.write(new Uint8Array([27, 64]))) throw new SilentPrintError('Disconnected');
@@ -70,6 +86,16 @@ module.exports = async storage => {
   await assert.rejects(printSaleAction(fiscal, '80mm', undefined, true, write, { connection: 'local' }), SilentPrintError);
   assert.equal(jobs, 8, 'Disconnected printers must not resend');
   assert.equal(nativeDialogs + pdfDialogs, 0, 'Direct never opens browser or PDF printing, including failures and A4');
+  for (const format of ['58mm', '80mm', 'A4']) {
+    ready = false;
+    await printSaleAction(fiscal, format, undefined, false, write, { connection: 'local', automatic: true });
+  }
+  assert.equal(connections, 3, 'Automatic checkout reconnects the configured local printer before writing');
+  assert.equal(jobs, 11, 'Legacy System automatic checkout still submits one silent job');
+  ready = false; available = false;
+  await assert.rejects(printSaleAction(fiscal, '80mm', undefined, false, write, { connection: 'local', automatic: true }), SilentPrintError);
+  assert.equal(jobs, 11);
+  assert.equal(nativeDialogs + pdfDialogs, 0, 'Automatic checkout can never reach native HTML or PDF dialogs, regardless of legacy settings');
   await printSaleAction(internal, 'A4', undefined, false);
   await printSaleAction(fiscal, 'A4', undefined, false);
   assert.equal(nativeDialogs, 1); assert.equal(pdfDialogs, 1);

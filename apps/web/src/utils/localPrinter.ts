@@ -108,7 +108,6 @@ export class LocalPrinter {
         if (this.startupAttempted) return Promise.resolve(false);
         this.startupAttempted = true;
         this.startupPromise = (async () => {
-            if (!this.config?.token) return this.discover();
             await this.connect(true);
             return false;
         })().finally(() => { this.startupPromise = null; });
