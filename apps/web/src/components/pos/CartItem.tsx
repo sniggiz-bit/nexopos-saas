@@ -50,7 +50,7 @@ export function CartItem({ item }: CartItemProps) {
     // Stage 3: Ultra Compact Single-Row Layout (>= 6 items in cart)
     if (isUltraCompact) {
         return (
-            <div className="group flex items-center justify-between p-1.5 px-2 rounded-lg bg-surface-raised border border-border hover:border-border/80 hover:shadow-sm transition-all duration-150 gap-2">
+            <div data-cart-item={item.productId} className="group flex min-w-0 items-center justify-between p-2 rounded-lg bg-surface-raised border border-border hover:border-border/80 hover:shadow-sm transition-all duration-150 gap-2">
                 {/* Left side: quantity controls + item name */}
                 <div className="flex items-center gap-1.5 min-w-0 flex-1">
                     {/* Quantity Controls (Mini) */}
@@ -94,7 +94,7 @@ export function CartItem({ item }: CartItemProps) {
                     )}
 
                     {/* Name */}
-                    <span className="font-semibold text-foreground text-[11px] truncate leading-none flex-1">
+                    <span title={item.name} className="min-w-0 font-semibold text-foreground text-xs truncate leading-tight flex-1">
                         {item.name}
                     </span>
                 </div>
@@ -109,7 +109,7 @@ export function CartItem({ item }: CartItemProps) {
                                     : formatPrice(Number(item.discountValue) || 0)}
                             </span>
                         )}
-                        <span className="font-black text-foreground text-[11px] tabular-nums leading-none">
+                        <span data-cart-subtotal className="whitespace-nowrap font-black text-foreground text-sm tabular-nums leading-tight">
                             {formatPrice(finalSubtotal)}
                         </span>
                     </div>
@@ -154,14 +154,14 @@ export function CartItem({ item }: CartItemProps) {
 
     // Stage 1 & 2: Standard & Compact Layout (1-3 and 4-5 items in cart)
     return (
-        <div className={cn(
-            "group flex flex-col rounded-xl bg-surface-raised border border-border hover:border-border/80 hover:shadow-sm transition-all duration-150",
+        <div data-cart-item={item.productId} className={cn(
+            "group flex min-w-0 flex-col rounded-xl bg-surface-raised border border-border hover:border-border/80 hover:shadow-sm transition-all duration-150",
             isCompact ? "p-2 gap-1.5" : "p-3 gap-3"
         )}>
             {/* Name + subtotal */}
             <div className="flex justify-between items-start gap-3">
                 <div className="flex-1 min-w-0">
-                    <h4 className={cn(
+                    <h4 title={item.name} className={cn(
                         "font-semibold text-foreground leading-tight truncate",
                         isCompact ? "text-xs mb-0.5" : "text-sm mb-1"
                     )}>
@@ -200,8 +200,8 @@ export function CartItem({ item }: CartItemProps) {
                 </div>
 
                 <div className="text-right flex flex-col items-end shrink-0">
-                    <span className={cn(
-                        "font-black text-foreground tabular-nums leading-none",
+                    <span data-cart-subtotal className={cn(
+                        "whitespace-nowrap font-black text-foreground tabular-nums leading-none",
                         isCompact ? "text-sm" : "text-base"
                     )}>
                         {formatPrice(finalSubtotal)}

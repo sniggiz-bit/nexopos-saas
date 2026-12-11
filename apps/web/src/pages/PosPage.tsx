@@ -255,7 +255,7 @@ export function PosPage() {
             <div className="flex flex-1 overflow-hidden">
 
                 {/* ── Left: Products (70%) ── */}
-                <div className="w-[70%] flex flex-col h-full border-r border-border">
+                <div className="min-w-0 flex-1 flex flex-col h-full border-r border-border">
 
                     {/* Header */}
                     <div className="px-5 py-3 bg-card border-b border-border z-10 shrink-0 shadow-sm">
@@ -370,7 +370,7 @@ export function PosPage() {
                 </div>
 
                 {/* ── Right: Cart (30%) ── */}
-                <div className="w-[30%] h-full z-20">
+                <div className="w-[30%] min-w-[360px] shrink-0 h-full z-20">
                     <Cart
                         onConfirm={handleConfirmPayment}
                         onCheckoutClose={() => { reset(); setSaleResult(null); }}
